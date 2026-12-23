@@ -134,7 +134,10 @@ STRINGS = {
         "updated": "اتحدّث",
         "who_asked": "مين سأل كام سؤال النهاردة",
         "who_logged": "مين دخل الموقع النهاردة",
-        "tab_today": "النهاردة",
+        "tab_today": "اليوميات",
+        "pick_day": "اختار اليوم",
+        "day_note": ("البيانات بتتحفظ يوم بيوم من أول ما التطبيق قام. لو التطبيق اتعاد "
+                      "تشغيله، الأيام اللي قبله بتضيع."),
         "tab_customers": "العملاء",
         "m_customers": "إجمالي العملاء",
         "customers_title": "كل اللي سجلوا في الموقع",
@@ -223,7 +226,10 @@ STRINGS = {
         "updated": "Updated",
         "who_asked": "Who asked how much today",
         "who_logged": "Who logged in today",
-        "tab_today": "Today",
+        "tab_today": "Daily log",
+        "pick_day": "Pick a day",
+        "day_note": ("Data is kept day by day since the app last started. If the app "
+                      "restarts, earlier days are lost."),
         "tab_customers": "Customers",
         "m_customers": "Total customers",
         "customers_title": "Everyone who signed up",
@@ -702,6 +708,7 @@ def _store() -> dict:
         "questions": [],
         "logins": {},
         "members": {},
+        "days": {},
         "limit": DAILY_LIMIT,
     }
 
@@ -1339,6 +1346,23 @@ def _admin_screen(model: str) -> None:
     tab_today, tab_customers = st.tabs([_t("tab_today"), _t("tab_customers")])
 
     with tab_today:
+        days = store.setdefault("days", {})
+        today_key = store["day"]
+        options = [today_key] + sorted([d for d in days if d != today_key], reverse=True)
+        picked = st.selectbox(_t("pick_day"), options, index=0)
+
+        if picked == today_key:
+            d_students = store.get("students", {})
+            d_logins = store.get("logins", {})
+            d_questions = store.get("questions", [])
+        else:
+            archived = days.get(picked, {})
+            d_students = archived.get("students", {})
+            d_logins = archived.get("logins", {})
+            d_questions = archived.get("questions", [])
+
+        st.caption(_t("day_note"))
+
         st.subheader(_t("settings"))
         col_a, col_b = st.columns([2, 1])
         with col_a:
@@ -1356,17 +1380,16 @@ def _admin_screen(model: str) -> None:
 
         st.divider()
         st.subheader(_t("who_asked"))
-        if store["students"]:
-            rows = sorted(store["students"].items(), key=lambda kv: kv[1], reverse=True)
+        if d_students:
+            rows = sorted(d_students.items(), key=lambda kv: kv[1], reverse=True)
             st.table([{_t("student_label"): name, _t("m_today"): n} for name, n in rows])
         else:
             st.caption(_t("no_one"))
 
         st.divider()
         st.subheader(_t("who_logged"))
-        logins = store.get("logins", {})
-        if logins:
-            rows = sorted(logins.items(), key=lambda kv: kv[1].get("first", ""))
+        if d_logins:
+            rows = sorted(d_logins.items(), key=lambda kv: kv[1].get("first", ""))
             st.table([{
                 _t("student_label"): name,
                 _t("first_login"): info.get("first", ""),
@@ -1378,18 +1401,19 @@ def _admin_screen(model: str) -> None:
 
         st.divider()
         st.subheader(_t("last_qs"))
-        if store["questions"]:
-            for item in reversed(store["questions"][-30:]):
+        if d_questions:
+            for item in reversed(d_questions[-30:]):
                 st.write(f'- **{item["student"]}** ({item["time"]}): {item["q"]}')
         else:
             st.caption(_t("none_qs"))
 
-        st.divider()
-        if st.button(_t("reset_btn")):
-            store["count"] = 0
-            store["students"] = {}
-            store["questions"] = []
-            st.success(_t("reset_ok"))
+        if picked == today_key:
+            st.divider()
+            if st.button(_t("reset_btn")):
+                store["count"] = 0
+                store["students"] = {}
+                store["questions"] = []
+                st.success(_t("reset_ok"))
 
     with tab_customers:
         st.subheader(_t("customers_title"))
