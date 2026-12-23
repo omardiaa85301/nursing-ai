@@ -7,6 +7,7 @@
 # المفاتيح بتتقرا من Secrets، مش مكتوبة في الكود.
 
 
+import hashlib
 import io
 import os
 import re
@@ -144,6 +145,11 @@ STRINGS = {
         "pdf_name": "ملخص-المذاكرة.pdf",
         "counters_note": ("الأرقام دي من آخر تشغيل للتطبيق. بتتصفر لو الكود اتحدّث "
                           "أو التطبيق قام من جديد."),
+        "class_pass": "كلمة سر الجروب",
+        "my_chats": "محادثاتك",
+        "untitled": "محادثة جديدة",
+        "class_pass_hint": ("انسخها ودوس دخول. أول مرة بس — بعد كده هتفضل داخل لوحدك "
+                            "على نفس المتصفح."),
     },
     "en": {
         "app_name": "Nursing Assistant",
@@ -202,6 +208,11 @@ STRINGS = {
         "pdf_name": "study-notes.pdf",
         "counters_note": ("These numbers are since the app last started. They reset when the "
                           "code is updated or the app restarts."),
+        "class_pass": "Class password",
+        "my_chats": "Your chats",
+        "untitled": "New chat",
+        "class_pass_hint": ("Copy it and log in. First time only - after that you stay logged in "
+                            "on this browser."),
     },
 }
 
@@ -448,6 +459,27 @@ def _secret(name: str, default: str = "") -> str:
 def _t(key: str) -> str:
     lang = st.session_state.get("lang", "ar")
     return STRINGS.get(lang, STRINGS["ar"]).get(key, key)
+
+
+def _token(name: str) -> str:
+    """بصمة بسيطة عشان الطالب يفضل داخل من غير ما يكتب تاني."""
+    raw = name.strip().lower() + "|" + _secret("APP_PASSWORD") + "|nursing-app"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:20]
+
+
+def _remember(name: str) -> None:
+    try:
+        st.query_params["u"] = name.strip()
+        st.query_params["t"] = _token(name)
+    except Exception:
+        pass
+
+
+def _forget() -> None:
+    try:
+        st.query_params.clear()
+    except Exception:
+        pass
 
 
 @st.cache_resource
@@ -720,6 +752,11 @@ def _login_screen() -> None:
     tab_student, tab_admin = st.tabs([_t("tab_student"), _t("tab_admin")])
 
     with tab_student:
+        group_password = _secret("APP_PASSWORD")
+        if group_password:
+            st.markdown(f'**{_t("class_pass")}**')
+            st.code(group_password, language=None)
+            st.caption(_t("class_pass_hint"))
         with st.form("login_student"):
             name = st.text_input(_t("name"))
             group_password = st.text_input(_t("group_pass"), type="password")
@@ -738,6 +775,7 @@ def _login_screen() -> None:
                 st.session_state.setdefault("messages", [])
                 st.session_state.setdefault("asked", 0)
                 st.session_state.setdefault("summary", "")
+                _remember(name)
                 st.rerun()
 
     with tab_admin:
@@ -760,41 +798,66 @@ def _login_screen() -> None:
                 st.error(_t("err_admin"))
 
 
-def _toolbar(api_key: str, model: str, student: str) -> None:
-    """زرين: تلخيص المحادثة، وتحميل PDF."""
-    turns = st.session_state.get("messages", [])
+def _chats(store: dict, student: str) -> list:
+    return store.setdefault("history", {}).setdefault(student, [])
+
+
+def _new_chat(store: dict, student: str) -> dict:
+    chats = _chats(store, student)
+    chat = {"id": str(int(time.time() * 1000)), "title": "", "messages": [], "summary": ""}
+    chats.insert(0, chat)
+    del chats[20:]
+    st.session_state["active"] = chat["id"]
+    return chat
+
+
+def _active_chat(store: dict, student: str) -> dict:
+    chats = _chats(store, student)
+    active_id = st.session_state.get("active")
+    for chat in chats:
+        if chat["id"] == active_id:
+            return chat
+    return _new_chat(store, student)
+
+
+def _toolbar(chat: dict, api_key: str, model: str, student: str) -> None:
+    """تلخيص المحادثة وتحميلها PDF."""
+    messages = chat.get("messages", [])
+    chat_id = chat.get("id", "0")
 
     col1, col2 = st.columns(2)
     with col1:
-        if st.button(_t("summary_btn"), use_container_width=True):
-            if not turns:
+        if st.button(_t("summary_btn"), use_container_width=True, key=f"sum_{chat_id}"):
+            if not messages:
                 st.info(_t("summary_empty"))
             else:
                 with st.spinner(_t("thinking")):
                     text = "\n".join(
                         ("الطالب: " if t["role"] == "user" else "المساعد: ") + t["content"]
-                        for t in turns
+                        for t in messages
                     )
                     lang = st.session_state.get("lang", "ar")
-                    st.session_state["summary"] = ask(
+                    chat["summary"] = ask(
                         SUMMARY_PROMPT.get(lang, SUMMARY_PROMPT["ar"]) + "\n\n" + text,
                         [], api_key, model,
                     )
     with col2:
-        if turns:
-            data = build_pdf(turns, st.session_state.get("summary", ""), student,
+        if messages:
+            data = build_pdf(messages, chat.get("summary", ""), student,
                              st.session_state.get("lang", "ar"))
             if data:
                 st.download_button(
                     _t("pdf_btn"), data=data, mime="application/pdf",
                     file_name=_t("pdf_name"), use_container_width=True,
+                    key=f"pdf_{chat_id}",
                 )
             else:
                 st.caption(_t("pdf_need_lib"))
         else:
-            st.button(_t("pdf_btn"), disabled=True, use_container_width=True)
+            st.button(_t("pdf_btn"), disabled=True, use_container_width=True,
+                      key=f"pdf_dis_{chat_id}")
 
-    summary = st.session_state.get("summary", "")
+    summary = chat.get("summary", "")
     if summary:
         with st.expander(_t("summary_title"), expanded=True):
             st.markdown(summary)
@@ -802,28 +865,46 @@ def _toolbar(api_key: str, model: str, student: str) -> None:
 
 
 def _chat_screen(api_key: str, model: str, student: str) -> None:
+    store = _roll_day()
+    chat = _active_chat(store, student)
     _hero()
 
     with st.sidebar:
         st.write(f'{_t("hello")} **{student}**')
         _lang_switch()
-        if st.button(_t("clear_chat"), use_container_width=True):
-            st.session_state.messages = []
-            st.session_state.asked = 0
-            st.session_state.summary = ""
+        if st.button(_t("clear_chat"), use_container_width=True, key="new_chat_btn"):
+            _new_chat(store, student)
             st.rerun()
-        if st.button(_t("logout"), use_container_width=True):
-            for key in ("role", "student", "messages", "asked", "summary"):
+        st.divider()
+        st.markdown(f'**{_t("my_chats")}**')
+        chats = _chats(store, student)
+        for item in chats:
+            title = item.get("title") or _t("untitled")
+            col_open, col_del = st.columns([5, 1])
+            is_active = item["id"] == chat["id"]
+            label = ("▶ " if is_active else "") + title[:26]
+            if col_open.button(label, key=f"open_{item['id']}", use_container_width=True):
+                st.session_state["active"] = item["id"]
+                st.rerun()
+            if col_del.button("✕", key=f"del_{item['id']}"):
+                chats.remove(item)
+                if st.session_state.get("active") == item["id"]:
+                    st.session_state.pop("active", None)
+                st.rerun()
+        st.divider()
+        if st.button(_t("logout"), use_container_width=True, key="logout_btn"):
+            for key in ("role", "student", "messages", "asked", "summary", "active"):
                 st.session_state.pop(key, None)
+            _forget()
             st.rerun()
         st.divider()
         st.caption(f'{_t("model_label")}: {model}')
         st.caption(_t("privacy"))
 
-    _toolbar(api_key, model, student)
+    _toolbar(chat, api_key, model, student)
     st.divider()
 
-    for turn in st.session_state.get("messages", []):
+    for turn in chat.get("messages", []):
         avatar = "🧑" if turn["role"] == "user" else "🩺"
         with st.chat_message(turn["role"], avatar=avatar):
             st.markdown(turn["content"])
@@ -836,7 +917,6 @@ def _chat_screen(api_key: str, model: str, student: str) -> None:
         st.warning(f"{MAX_INPUT_CHARS}")
         return
 
-    store = _roll_day()
     if store["count"] >= store["limit"]:
         st.error(f'{_t("limit_day")} ({store["limit"]}).')
         return
@@ -844,16 +924,19 @@ def _chat_screen(api_key: str, model: str, student: str) -> None:
         st.error(_t("limit_session"))
         return
 
-    st.session_state.messages.append({"role": "user", "content": question})
+    if not chat["title"]:
+        chat["title"] = question.strip()[:40]
+
+    chat["messages"].append({"role": "user", "content": question})
     with st.chat_message("user", avatar="🧑"):
         st.markdown(question)
 
     with st.chat_message("assistant", avatar="🩺"):
         with st.spinner(_t("thinking")):
-            answer = ask(question, st.session_state.messages[:-1], api_key, model)
+            answer = ask(question, chat["messages"][:-1], api_key, model)
         st.markdown(answer)
 
-    st.session_state.messages.append({"role": "assistant", "content": answer})
+    chat["messages"].append({"role": "assistant", "content": answer})
     st.session_state.asked = st.session_state.get("asked", 0) + 1
 
     store["count"] += 1
@@ -936,6 +1019,20 @@ def main() -> None:
 
     model = _secret("GEMINI_MODEL", DEFAULT_MODEL) or DEFAULT_MODEL
     role = st.session_state.get("role")
+
+    if not role:
+        try:
+            saved_user = st.query_params.get("u")
+            saved_token = st.query_params.get("t")
+        except Exception:
+            saved_user, saved_token = None, None
+        if saved_user and saved_token and saved_token == _token(saved_user):
+            st.session_state["student"] = saved_user
+            st.session_state["role"] = "student"
+            st.session_state.setdefault("messages", [])
+            st.session_state.setdefault("asked", 0)
+            st.session_state.setdefault("summary", "")
+            role = "student"
 
     if not role:
         _login_screen()
