@@ -146,8 +146,8 @@ STRINGS = {
         "counters_note": ("الأرقام دي من آخر تشغيل للتطبيق. بتتصفر لو الكود اتحدّث "
                           "أو التطبيق قام من جديد."),
         "class_pass": "كلمة سر الجروب",
-        "upload_title": "ارفع محاضرة PDF أو صورة ورقة امتحان",
-        "upload_label": "اختار ملف أو صورة",
+        "upload_title": "ارفع محاضرة PDF أو صوّر ورقة الامتحان",
+        "upload_label": "PDF أو صورة من الكاميرا أو الاستوديو",
         "upload_ok": "الملف اتحمّل. اسأل براحتك عنه.",
         "upload_failed": "مقدرتش أقرا الملف. جرب ملف تاني أو صورة أوضح.",
         "chars": "حرف",
@@ -157,6 +157,7 @@ STRINGS = {
         "sum_doc_prompt": "لخص الملف ده في نقاط منظمة، وقولي أهم الأجزاء اللي لازم أركز عليها.",
         "quiz_doc_prompt": "اعمللي 15 سؤال امتحان من الملف ده (اختيار من متعدد وصح/غلط)، والإجابات في الآخر.",
         "my_chats": "محادثاتك",
+        "no_chats": "لسه مفيش محادثات. اسأل أول سؤال.",
         "untitled": "محادثة جديدة",
         "class_pass_hint": ("انسخها ودوس دخول. أول مرة بس — بعد كده هتفضل داخل لوحدك "
                             "على نفس المتصفح."),
@@ -220,7 +221,7 @@ STRINGS = {
                           "code is updated or the app restarts."),
         "class_pass": "Class password",
         "upload_title": "Upload a lecture PDF or a photo of an exam paper",
-        "upload_label": "Choose a file or photo",
+        "upload_label": "PDF, or a photo from your camera or gallery",
         "upload_ok": "File loaded. Ask anything about it.",
         "upload_failed": "I couldn't read that file. Try another one or a clearer photo.",
         "chars": "characters",
@@ -230,6 +231,7 @@ STRINGS = {
         "sum_doc_prompt": "Summarise this file in organised bullet points and tell me what to focus on.",
         "quiz_doc_prompt": "Make me 15 exam questions from this file (MCQ and true/false), answers at the end.",
         "my_chats": "Your chats",
+        "no_chats": "No chats yet. Ask your first question.",
         "untitled": "New chat",
         "class_pass_hint": ("Copy it and log in. First time only - after that you stay logged in "
                             "on this browser."),
@@ -552,6 +554,44 @@ div[data-baseweb="menu"] li { color: #0f172a !important; }
     padding: 18px 0 10px 0;
 }
 .credit b { color: #0f766e; font-weight: 700; }
+
+.block-container { padding-bottom: 150px !important; }
+.stApp { background: #eef2f7 !important; }
+[data-testid="stChatMessageAvatar"] {
+    background: #0f766e !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+}
+[data-testid="stChatMessageAvatar"] * { color: #ffffff !important; }
+
+/* رافع الملفات */
+[data-testid="stFileUploaderDropzone"] {
+    background: #ffffff !important;
+    border: 1.5px dashed #14b8a6 !important;
+    border-radius: 14px !important;
+}
+[data-testid="stFileUploaderDropzone"] * {
+    background: transparent !important;
+    color: #0f172a !important;
+}
+[data-testid="stFileUploaderDropzone"] button {
+    background: #0f766e !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 10px !important;
+}
+[data-testid="stFileUploaderDropzone"] button * { color: #ffffff !important; }
+[data-testid="stFileUploaderDropzoneInstructions"] * { color: #64748b !important; }
+
+/* الإكسباندر */
+[data-testid="stExpander"] details {
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 14px !important;
+    background: #ffffff !important;
+}
+[data-testid="stExpander"] summary { color: #0f172a !important; }
+[data-testid="stExpander"] summary:hover { color: #0f766e !important; }
+[data-testid="stExpander"] svg { fill: #64748b !important; }
 </style>
 """
 
@@ -1064,44 +1104,54 @@ def _chat_screen(api_key: str, model: str, student: str) -> None:
     chat = _active_chat(store, student)
     _hero()
 
-    with st.sidebar:
-        st.write(f'{_t("hello")} **{student}**')
-        _lang_switch()
-        if st.button(_t("clear_chat"), use_container_width=True, key="new_chat_btn"):
-            _new_chat(store, student)
+    st.write(f'{_t("hello")} **{student}**')
+
+    col_a, col_b, col_c, col_d = st.columns([1.3, 1.2, 1, 0.9])
+    with col_a:
+        opened = st.session_state.get("show_chats", True)
+        if st.button(("▾ " if opened else "▸ ") + _t("my_chats"),
+                     use_container_width=True, key="toggle_chats"):
+            st.session_state["show_chats"] = not opened
             st.rerun()
-        st.divider()
-        st.markdown(f'**{_t("my_chats")}**')
-        chats = _chats(store, student)
-        for item in chats:
-            title = item.get("title") or _t("untitled")
-            col_open, col_del = st.columns([5, 1])
-            is_active = item["id"] == chat["id"]
-            label = ("▶ " if is_active else "") + title[:26]
-            if col_open.button(label, key=f"open_{item['id']}", use_container_width=True):
-                st.session_state["active"] = item["id"]
-                st.rerun()
-            if col_del.button("✕", key=f"del_{item['id']}"):
-                chats.remove(item)
-                if st.session_state.get("active") == item["id"]:
-                    st.session_state.pop("active", None)
-                st.rerun()
-        st.divider()
+    with col_b:
+        if st.button("+ " + _t("clear_chat"), use_container_width=True, key="new_chat_btn"):
+            _new_chat(store, student)
+            st.session_state["show_chats"] = True
+            st.rerun()
+    with col_c:
+        _lang_switch()
+    with col_d:
         if st.button(_t("logout"), use_container_width=True, key="logout_btn"):
             for key in ("role", "student", "messages", "asked", "summary", "active"):
                 st.session_state.pop(key, None)
             _forget()
             st.rerun()
-        st.divider()
-        st.caption(f'{_t("model_label")}: {model}')
-        st.caption(_t("privacy"))
+
+    if st.session_state.get("show_chats", True):
+        chats = _chats(store, student)
+        with st.container(border=True):
+            if not chats:
+                st.caption(_t("no_chats"))
+            for item in chats:
+                title = item.get("title") or _t("untitled")
+                is_active = item["id"] == chat["id"]
+                row_open, row_del = st.columns([6, 1])
+                label = ("● " if is_active else "") + title[:34]
+                if row_open.button(label, key="open_" + item["id"], use_container_width=True):
+                    st.session_state["active"] = item["id"]
+                    st.rerun()
+                if row_del.button("X", key="del_" + item["id"]):
+                    chats.remove(item)
+                    if st.session_state.get("active") == item["id"]:
+                        st.session_state.pop("active", None)
+                    st.rerun()
 
     _toolbar(chat, api_key, model, student)
     _uploader(chat)
     st.divider()
 
     for turn in chat.get("messages", []):
-        avatar = "🧑" if turn["role"] == "user" else "🩺"
+        avatar = "U" if turn["role"] == "user" else "A"
         with st.chat_message(turn["role"], avatar=avatar):
             st.markdown(turn["content"])
 
@@ -1129,10 +1179,10 @@ def _chat_screen(api_key: str, model: str, student: str) -> None:
         chat["title"] = question.strip()[:40]
 
     chat["messages"].append({"role": "user", "content": question})
-    with st.chat_message("user", avatar="🧑"):
+    with st.chat_message("user", avatar="U"):
         st.markdown(question)
 
-    with st.chat_message("assistant", avatar="🩺"):
+    with st.chat_message("assistant", avatar="A"):
         with st.spinner(_t("thinking")):
             _doc = chat.get("doc") or {}
             answer = ask(question, chat["messages"][:-1], api_key, model,
