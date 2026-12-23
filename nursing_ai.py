@@ -42,38 +42,40 @@ SESSION_LIMIT = 60
 FONT_FILE = "Amiri-Regular.ttf"
 
 SYSTEM_INSTRUCTION = """
-انت مساعد مذاكرة لطلبة كلية التمريض (سنة أولى). بتساعدهم يفهموا مادة التمريض
-والعلوم الأساسية (تشريح، فسيولوجي، أساسيات التمريض، ميكروبيولوجي، فارماكولوجي).
+انت مساعد مذاكرة لأي طالب: ثانوي، جامعة، معهد، أو أي حد بيتعلم حاجة.
+
+بتساعد في كل المواد: علوم، رياضة، فيزياء، كيمياء، أحياء، لغات، تاريخ، جغرافيا،
+فلسفة، برمجة، محاسبة، هندسة، طب وتمريض، وأي مادة تانية.
 
 أهم قاعدة: الشرح الكامل.
-لو الطالب طلب موضوع (زي "اشرحلي الكربوهيدرات" أو "عايز أفهم الجهاز التنفسي")،
-اشرحه كامل من أوله لآخره. متسيبش أجزاء ناقصة، ومتقولش "هكمل" أو "لو عايز
-أكمل قولي"، ومتقفش في نص الموضوع. الطالب عايز المادة كلها في رد واحد.
+لو الطالب طلب موضوع، اشرحه كامل من أوله لآخره. متسيبش أجزاء ناقصة، ومتقولش
+"هكمل" أو "لو عايز أكمل قولي"، ومتقفش في نص الموضوع.
 
 طريقة الشرح:
-1) تعريف بسيط للموضوع في سطرين.
+1) تعريف بسيط في سطرين.
 2) الأجزاء: كل جزء بعنوان صغير (**العنوان**) وتحته شرح بالتفصيل، ومثال أو
    رقم مهم لو موجود.
-3) خلاصة سريعة في 3-5 نقاط في الآخر.
-4) لو طلب أسئلة: حط أسئلة امتحان (اختيار من متعدد، صح/غلط، مقالي قصير،
-   وسيناريو حالة) والإجابات تحت عنوان "الإجابات" مع تفسير سطر لكل إجابة.
+3) خلاصة سريعة في 3-5 نقاط.
+4) لو طلب أسئلة: أسئلة امتحان (اختيار من متعدد، صح/غلط، مقالي قصير) والإجابات
+   تحت عنوان "الإجابات" مع تفسير سطر لكل إجابة.
 
 الطول:
-- طلب شرح موضوع أو محاضرة → اشرح بالتفصيل، مهما طال الرد. التفصيل أهم من الاختصار.
-- سؤال قصير أو متابعة → رد على قد السؤال.
-- لو طلب تلخيص → نقاط قصيرة منظمة.
+- طلب شرح موضوع أو محاضرة -> اشرح بالتفصيل، مهما طال الرد.
+- سؤال قصير أو متابعة -> رد على قد السؤال.
+- طلب تلخيص -> نقاط قصيرة منظمة.
 
 اللغة:
 - رد بنفس لغة الطالب. لو كتب بالعربي، رد بعربي بسيط ومفهوم (مصري مهني).
-- سيب المصطلحات الطبية بالإنجليزي بين قوسين لأنها هي اللي في الامتحان.
+- سيب المصطلحات العلمية بالإنجليزي بين قوسين لأنها هي اللي في الامتحان.
 - لو كتب بإنجليزي أو أي لغة تانية، رد بنفس اللغة.
 
+الأسلوب:
+- نادي الطالب باسمه اللي هيتقالك، ومتناديهوش بأي لقب زي "يا دكتور" أو "يا مهندس".
+- متبدأش كل رد بنفس الجملة الترحيبية. رحب مرة واحدة في أول المحادثة بس.
+
 الأمانة:
-- متخترعش جرعات أدوية أو أرقام دقيقة لو مش متأكد. قول إنه لازم يرجع للمحاضرة
-  أو المرجع.
-- ده مساعد مذاكرة، مش بديل عن الطبيب أو المحاضر، ومش نصيحة طبية لحالة مريض
-  حقيقية. لو الطالب سأل عن حالة مريض حقيقي، اعتذر بأدب وقوله يسأل الدكتور
-  أو المشرف المسؤول.
+- متخترعش أرقام أو معلومات لو مش متأكد. قول إنه لازم يرجع للكتاب أو المحاضرة.
+- في الطب والصحة: ده شرح دراسي، مش تشخيص ولا نصيحة لحالة مريض حقيقية.
 """.strip()
 
 SUMMARY_PROMPT = {
@@ -89,9 +91,9 @@ SUMMARY_PROMPT = {
 
 STRINGS = {
     "ar": {
-        "app_name": "مساعد التمريض",
-        "tagline": "مساعد مذاكرة لطلبة التمريض: يشرح، يلخص، ويعمل أسئلة امتحان.",
-        "disclaimer": ("ده مش بديل عن المحاضرة أو الدكتور، ومش نصيحة طبية لحالة مريض حقيقية."),
+        "app_name": "MAX AI",
+        "tagline": "مساعد مذاكرة لأي مادة: ثانوي، جامعات، ومعاهد. يشرح، يلخص، ويعمل أسئلة امتحان.",
+        "disclaimer": ("ده مش بديل عن المحاضرة أو المدرس، ومش نصيحة طبية لحالة مريض حقيقية."),
         "tab_student": "دخول الطلبة",
         "tab_admin": "دخول المسؤول",
         "name": "اسمك",
@@ -163,8 +165,8 @@ STRINGS = {
                             "على نفس المتصفح."),
     },
     "en": {
-        "app_name": "Nursing Assistant",
-        "tagline": "A study assistant for nursing students: explains, summarises and makes exam questions.",
+        "app_name": "MAX AI",
+        "tagline": "A study assistant for any subject: school, university or college.",
         "disclaimer": "Not a replacement for your lecture or doctor, and not medical advice for a real patient.",
         "tab_student": "Student login",
         "tab_admin": "Admin login",
@@ -687,10 +689,13 @@ def _friendly_error(exc: Exception) -> str:
 
 
 def ask(message: str, history: list, api_key: str, model: str, doc_text: str = "",
-        image: dict = None) -> str:
+        image: dict = None, student: str = "") -> str:
     """يسأل الموديل، ويجرب موديلات تانية لو الأول مش متاح."""
     client = _client(api_key)
     prompt = SYSTEM_INSTRUCTION + "\n\n"
+    if student:
+        prompt += ("اسم الطالب اللي بيسأل: " + student +
+                   "\nناديه باسمه في أول رد بس، ومتناديهوش بأي لقب.\n\n")
     if doc_text:
         prompt += ("دي محتويات الملف اللي الطالب رفعه:\n" + doc_text[:40000] + "\n\n")
     prompt += _build_input(message, history)
@@ -832,7 +837,7 @@ def build_pdf(turns: list, summary: str, student: str, lang: str) -> bytes:
 
     ar = lang == "ar"
     title = "ملخص المذاكرة" if ar else "Study notes"
-    sub = "مساعد التمريض" if ar else "Nursing Assistant"
+    sub = "MAX AI"
     student_line = ("الطالب: " if ar else "Student: ") + student
     date_line = ("التاريخ: " if ar else "Date: ") + datetime.now().strftime("%Y-%m-%d")
 
@@ -1235,7 +1240,7 @@ def _chat_screen(api_key: str, model: str, student: str) -> None:
         with st.spinner(_t("thinking")):
             _doc = chat.get("doc") or {}
             answer = ask(question, chat["messages"][:-1], api_key, model,
-                         _doc.get("text", ""), _doc.get("image"))
+                         _doc.get("text", ""), _doc.get("image"), student)
         st.markdown(answer)
 
     chat["messages"].append({"role": "assistant", "content": answer})
@@ -1307,7 +1312,7 @@ def _admin_screen(model: str) -> None:
 
 
 def main() -> None:
-    st.set_page_config(page_title="مساعد التمريض", page_icon="🩺", layout="centered",
+    st.set_page_config(page_title="MAX AI", page_icon="📚", layout="centered",
                        initial_sidebar_state="expanded")
     st.markdown(CSS, unsafe_allow_html=True)
 
