@@ -133,6 +133,11 @@ STRINGS = {
         "update": "تحديث الحد",
         "updated": "اتحدّث",
         "who_asked": "مين سأل كام سؤال النهاردة",
+        "who_logged": "مين دخل الموقع النهاردة",
+        "first_login": "أول دخول",
+        "last_login": "آخر دخول",
+        "login_count": "عدد الدخول",
+        "no_logins": "لسه محدش دخل النهاردة.",
         "no_one": "لسه محدش سأل النهاردة.",
         "last_qs": "آخر الأسئلة",
         "none_qs": "مفيش أسئلة لسه.",
@@ -207,6 +212,11 @@ STRINGS = {
         "update": "Update limit",
         "updated": "Updated",
         "who_asked": "Who asked how much today",
+        "who_logged": "Who logged in today",
+        "first_login": "First login",
+        "last_login": "Last login",
+        "login_count": "Logins",
+        "no_logins": "Nobody has logged in today.",
         "no_one": "Nobody has asked today yet.",
         "last_qs": "Latest questions",
         "none_qs": "No questions yet.",
@@ -613,6 +623,19 @@ def _t(key: str) -> str:
     return STRINGS.get(lang, STRINGS["ar"]).get(key, key)
 
 
+def _log_login(store: dict, student: str) -> None:
+    """يسجل مين دخل الموقع النهاردة وامتى."""
+    if not student:
+        return
+    now = datetime.now().strftime("%H:%M")
+    entry = store.setdefault("logins", {}).get(student)
+    if entry:
+        entry["last"] = now
+        entry["count"] = entry.get("count", 1) + 1
+    else:
+        store["logins"][student] = {"first": now, "last": now, "count": 1}
+
+
 def _token(name: str) -> str:
     """بصمة بسيطة عشان الطالب يفضل داخل من غير ما يكتب تاني."""
     raw = name.strip().lower() + "|" + _secret("APP_PASSWORD") + "|nursing-app"
@@ -642,6 +665,7 @@ def _store() -> dict:
         "total": 0,
         "students": {},
         "questions": [],
+        "logins": {},
         "limit": DAILY_LIMIT,
     }
 
@@ -654,6 +678,7 @@ def _roll_day() -> dict:
         store["count"] = 0
         store["students"] = {}
         store["questions"] = []
+        store["logins"] = {}
     return store
 
 
@@ -1032,6 +1057,7 @@ def _login_screen() -> None:
                 st.session_state.setdefault("asked", 0)
                 st.session_state.setdefault("summary", "")
                 _remember(name)
+                _log_login(_roll_day(), name.strip())
                 st.rerun()
 
     with tab_admin:
@@ -1294,6 +1320,20 @@ def _admin_screen(model: str) -> None:
         st.caption(_t("no_one"))
 
     st.divider()
+    st.subheader(_t("who_logged"))
+    logins = store.get("logins", {})
+    if logins:
+        rows = sorted(logins.items(), key=lambda kv: kv[1].get("first", ""))
+        st.table([{
+            _t("student_label"): name,
+            _t("first_login"): info.get("first", ""),
+            _t("last_login"): info.get("last", ""),
+            _t("login_count"): info.get("count", 1),
+        } for name, info in rows])
+    else:
+        st.caption(_t("no_logins"))
+
+    st.divider()
     st.subheader(_t("last_qs"))
     if store["questions"]:
         for item in reversed(store["questions"][-30:]):
@@ -1342,6 +1382,7 @@ def main() -> None:
             st.session_state.setdefault("messages", [])
             st.session_state.setdefault("asked", 0)
             st.session_state.setdefault("summary", "")
+            _log_login(_roll_day(), saved_user)
             role = "student"
 
     if not role:
