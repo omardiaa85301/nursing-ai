@@ -1,8 +1,8 @@
 """
 مساعد دراسة التمريض — نسخة الويب (Streamlit + Gemini).
 
-بيتشغل على Streamlit Community Cloud.
-المفتاح مش مكتوب جوه الكود: بيتقري من Secrets في إعدادات التطبيق.
+تسجيل دخول باسم الطالب + لوحة استخدام + شات.
+المفتاح بيتقري من Secrets في إعدادات التطبيق، مش مكتوب جوه الكود.
 """
 
 import os
@@ -11,14 +11,12 @@ from datetime import date
 import streamlit as st
 from google import genai
 
-# ------------------------- إعدادات تقدر تغيرها -------------------------
-
-DEFAULT_MODEL = "gemini-3.6-flash"   # موديل مجاني. لو حابب تغيره، حطه في Secrets باسم GEMINI_MODEL
-MAX_OUTPUT_TOKENS = 1200             # أقصى طول للرد (بيشمل تفكير الموديل)
-MAX_INPUT_CHARS = 1500               # أقصى طول لسؤال الطالب
-HISTORY_TURNS = 6                    # عدد الرسايل القديمة اللي بتتبعت مع السؤال
-DAILY_LIMIT = 120                    # أقصى عدد أسئلة في اليوم لكل التطبيق (حماية للحصة المجانية)
-SESSION_LIMIT = 20                   # أقصى عدد أسئلة للطالب الواحد في الجلسة
+DEFAULT_MODEL = "gemini-3.8-flash"
+MAX_OUTPUT_TOKENS = 1200
+MAX_INPUT_CHARS = 1500
+HISTORY_TURNS = 6
+DAILY_LIMIT = 400
+SESSION_LIMIT = 60
 
 SYSTEM_INSTRUCTION = """
 انت مساعد مذاكرة لطلبة كلية التمريض (سنة أولى). بتساعدهم يفهموا مادة التمريض
@@ -37,18 +35,14 @@ SYSTEM_INSTRUCTION = """
 - خلي الرد مختصر ومنظم: عنوان قصير + نقاط. أقصى طول للرد حوالي 250 كلمة،
   إلا لو الطالب طلب أسئلة أو تفصيل أكتر.
 - متخترعش جرعات أدوية أو أرقام دقيقة لو مش متأكد. قول إنه لازم يرجع للمحاضرة
-  أو المرجع، ومتقدمش معلومة على سبيل الجزم وانت مش متأكد منها.
+  أو المرجع.
 - ده مساعد مذاكرة، مش بديل عن الطبيب أو المحاضر، ومش نصيحة طبية لحالة مريض
   حقيقية. لو الطالب سأل عن حالة مريض حقيقي، اعتذر بأدب وقوله يسأل الدكتور
   أو المشرف المسؤول.
-- في أسئلة الحالات، اسأل الطالب رأيه الأول قبل ما تديله الإجابة لو ده ممكن.
 """.strip()
-
-# ------------------------- أدوات مساعدة -------------------------
 
 
 def _secret(name: str, default: str = "") -> str:
-    """يقرا قيمة من Secrets بتاعة Streamlit، ولو مش موجودة يرجع من متغيرات البيئة."""
     try:
         return str(st.secrets[name])
     except Exception:
@@ -56,33 +50,27 @@ def _secret(name: str, default: str = "") -> str:
 
 
 @st.cache_resource
-def _usage() -> dict:
-    """عدّاد مشترك بين كل الزوار (مش لكل طالب لوحده)."""
-    return {"day": "", "count": 0}
+def _store() -> dict:
+    return {"day": "", "count": 0, "students": {}, "questions": []}
 
 
-def _used_today() -> int:
-    usage = _usage()
-    return usage["count"] if usage["day"] == date.today().isoformat() else 0
-
-
-def _bump_usage() -> int:
-    usage = _usage()
+def _roll_day() -> dict:
+    store = _store()
     today = date.today().isoformat()
-    if usage["day"] != today:
-        usage["day"] = today
-        usage["count"] = 0
-    usage["count"] += 1
-    return usage["count"]
+    if store["day"] != today:
+        store["day"] = today
+        store["count"] = 0
+        store["students"] = {}
+        store["questions"] = []
+    return store
 
 
 @st.cache_resource
-def _client(api_key: str) -> "genai.Client":
+def _client(api_key: str):
     return genai.Client(api_key=api_key)
 
 
 def _build_input(message: str, history: list) -> str:
-    """يحول آخر كام رسالة لسؤال واحد مفهوم، عشان الموديل يكمل المحادثة."""
     if not history:
         return message
     lines = ["دي محادثة سابقة بيني وبينك، كمّل عليها:", ""]
@@ -97,164 +85,189 @@ def _friendly_error(exc: Exception) -> str:
     text = str(exc)
     low = text.lower()
     if "429" in text or "resource_exhausted" in low or "quota" in low:
-        return (
-            "الحد المجاني بتاع الـ API خلص دلوقتي. الحصة بتترجع تاني الساعة 10 صباحاً "
-            "بتوقيت القاهرة تقريباً. جرّب بعد كده، أو قول للدكتور اللي مسؤول عن التطبيق."
-        )
-    if "api key" in low or "api_key_invalid" in low or "unauthenticated" in low or "401" in text:
-        return "مفتاح الـ API مش صحيح. لازم يتصلح في إعدادات Secrets بتاعة التطبيق."
-    if "404" in text or "not_found" in low or "not found" in low:
-        return "اسم الموديل مش متاح للمفتاح ده. جرّب موديل تاني في الإعدادات."
+        return ("الحصة المجانية بتاعة الـ API خلصت دلوقتي. بترجع تاني الساعة 10 صباحاً "
+                "بتوقيت القاهرة تقريباً.")
+    if "api key" in low or "unauthenticated" in low or "401" in text:
+        return "مفتاح الـ API مش صحيح. لازم يتصلح في Settings → Secrets."
+    if "404" in text or "not_found" in low:
+        return "اسم الموديل مش متاح للمفتاح ده. غيّر GEMINI_MODEL في الـ Secrets."
     if "timeout" in low or "deadline" in low:
-        return "الطلب خد وقت أطول من المسموح. جرّب تسأل سؤال أقصر."
-    return "حصلت مشكلة مؤقتة في الاتصال بالـ AI. جرّب تاني بعد شوية.\n\n" + text[:300]
+        return "الطلب خد وقت أطول من المسموح. جرّب سؤال أقصر."
+    return "حصلت مشكلة مؤقتة في الاتصال. جرّب تاني بعد شوية.\n\n" + text[:300]
 
 
 def ask(message: str, history: list, api_key: str, model: str) -> str:
-    """يبعت السؤال للموديل ويرجع الرد كنص جاهز للعرض."""
     client = _client(api_key)
-    config = {"max_output_tokens": MAX_OUTPUT_TOKENS, "thinking_level": "minimal"}
-    try:
+    prompt = SYSTEM_INSTRUCTION + "\n\n" + _build_input(message, history)
+
+    candidates = [model]
+    for fallback in ("gemini-3.8-flash", "gemini-2.5-flash"):
+        if fallback not in candidates:
+            candidates.append(fallback)
+
+    last_error = None
+    for name in candidates:
         try:
-            interaction = client.interactions.create(
-                model=model,
-                input=_build_input(message, history),
-                system_instruction=SYSTEM_INSTRUCTION,
-                generation_config=config,
+            reply = client.models.generate_content(
+                model=name,
+                contents=prompt,
+                config={"max_output_tokens": MAX_OUTPUT_TOKENS},
             )
+            text = (getattr(reply, "text", None) or "").strip()
+            if text:
+                return text
+            last_error = RuntimeError("empty reply")
         except Exception as exc:
-            # بعض الموديلات مش بتقبل thinking_level، فبنجرب من غيرها
-            if "thinking_level" not in str(exc).lower():
-                raise
-            interaction = client.interactions.create(
-                model=model,
-                input=_build_input(message, history),
-                system_instruction=SYSTEM_INSTRUCTION,
-                generation_config={"max_output_tokens": MAX_OUTPUT_TOKENS},
-            )
-        text = (interaction.output_text or "").strip()
-        return text or "مفيش رد رجع من الموديل. جرّب تسأل بطريقة تانية."
-    except Exception as exc:  # noqa: BLE001
-        return _friendly_error(exc)
+            last_error = exc
+            low = str(exc).lower()
+            if ("401" in str(exc) or "429" in str(exc) or "unauthenticated" in low
+                    or "quota" in low or "api key" in low):
+                break
+
+    return _friendly_error(last_error if last_error else Exception("unknown"))
 
 
-# ------------------------- واجهة التطبيق -------------------------
+def _login_screen() -> None:
+    st.title("مساعد التمريض")
+    st.caption(
+        "مساعد مذاكرة لطلبة التمريض: يشرح، يلخص، ويعمل أسئلة امتحان. "
+        "ده مش بديل عن المحاضرة أو الدكتور، ومش نصيحة طبية لحالة مريض حقيقية."
+    )
+    st.divider()
+    st.subheader("تسجيل الدخول")
+
+    with st.form("login"):
+        name = st.text_input("اسمك")
+        group_password = st.text_input("كلمة سر الجروب", type="password")
+        ok = st.form_submit_button("دخول")
+
+    if ok:
+        expected = _secret("APP_PASSWORD")
+        if not name.strip():
+            st.error("اكتب اسمك الأول.")
+            return
+        if expected and group_password.strip() != expected:
+            st.error("كلمة السر غلط. خدها من جروب الكلاس.")
+            return
+        st.session_state["student"] = name.strip()
+        st.session_state.setdefault("messages", [])
+        st.session_state.setdefault("asked", 0)
+        st.rerun()
+
+
+def _chat_tab(api_key: str, model: str, student: str) -> None:
+    for turn in st.session_state.get("messages", []):
+        with st.chat_message(turn["role"]):
+            st.markdown(turn["content"])
+
+    question = st.chat_input("اكتب سؤالك في التمريض...")
+    if not question:
+        return
+
+    if len(question) > MAX_INPUT_CHARS:
+        st.warning(f"السؤال طويل. خليه أقل من {MAX_INPUT_CHARS} حرف.")
+        return
+
+    store = _roll_day()
+    if store["count"] >= DAILY_LIMIT:
+        st.error(f"التطبيق وصل حده النهاردة ({DAILY_LIMIT} سؤال). "
+                 "الحصة بترجع تاني الساعة 10 صباحاً بتوقيت القاهرة تقريباً.")
+        return
+    if st.session_state.get("asked", 0) >= SESSION_LIMIT:
+        st.error(f"وصلت لحدك في الجلسة دي ({SESSION_LIMIT} سؤال). امسح المحادثة وابدأ من جديد.")
+        return
+
+    st.session_state.messages.append({"role": "user", "content": question})
+    with st.chat_message("user"):
+        st.markdown(question)
+
+    with st.chat_message("assistant"):
+        with st.spinner("بيفكر..."):
+            answer = ask(question, st.session_state.messages[:-1], api_key, model)
+        st.markdown(answer)
+
+    st.session_state.messages.append({"role": "assistant", "content": answer})
+    st.session_state.asked = st.session_state.get("asked", 0) + 1
+
+    store["count"] += 1
+    store["students"][student] = store["students"].get(student, 0) + 1
+    store["questions"].append({"student": student, "q": question[:120]})
+
+
+def _dashboard_tab(student: str) -> None:
+    store = _roll_day()
+    st.subheader("لوحة الاستخدام — النهاردة")
+
+    c1, c2, c3 = st.columns(3)
+    c1.metric("أسئلة النهاردة", str(store["count"]))
+    c2.metric("الحد اليومي", str(DAILY_LIMIT))
+    c3.metric("أسئلتك في الجلسة", str(st.session_state.get("asked", 0)))
+
+    st.divider()
+    st.write("**مين سأل كام سؤال النهاردة**")
+    if store["students"]:
+        rows = sorted(store["students"].items(), key=lambda kv: kv[1], reverse=True)
+        st.table([{"الطالب": name, "عدد الأسئلة": n} for name, n in rows])
+    else:
+        st.caption("لسه محدش سأل النهاردة.")
+
+    st.divider()
+    st.write("**آخر الأسئلة**")
+    if store["questions"]:
+        for item in reversed(store["questions"][-15:]):
+            st.write(f"- {item['student']}: {item['q']}")
+    else:
+        st.caption("مفيش أسئلة لسه.")
+
+    st.caption("الأرقام دي بتتصفر كل يوم الساعة 12 بالليل.")
 
 
 def main() -> None:
     st.set_page_config(page_title="مساعد التمريض", page_icon="🩺", layout="centered")
 
-    # اتجاه النص للعربي جوه فقاعات المحادثة بس
-    st.markdown(
-        """
-        <style>
-        [data-testid="stChatMessage"] p,
-        [data-testid="stChatMessage"] li { direction: rtl; text-align: right; }
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
+    api_key = _secret("GEMINI_API_KEY")
+    if not api_key:
+        st.error(
+            "التطبيق لسه مش متظبط: مفيش مفتاح API.\n\n"
+            "افتح Manage app ثم Settings ثم Secrets وحط:\n\n"
+            'GEMINI_API_KEY = "المفتاح بتاعك"'
+        )
+        st.stop()
 
-    st.title("🩺 مساعد التمريض")
+    if not st.session_state.get("student"):
+        _login_screen()
+        st.stop()
+
+    student = st.session_state["student"]
+    model = _secret("GEMINI_MODEL", DEFAULT_MODEL) or DEFAULT_MODEL
+
+    st.title("مساعد التمريض")
     st.caption(
         "مساعد مذاكرة لطلبة التمريض: يشرح، يلخص، ويعمل أسئلة امتحان. "
         "ده مش بديل عن المحاضرة أو الدكتور، ومش نصيحة طبية لحالة مريض حقيقية."
     )
 
-    api_key = _secret("GEMINI_API_KEY")
-    if not api_key:
-        st.error(
-            "التطبيق لسه مش متظبط: مفيش مفتاح API.\n\n"
-            "افتح Settings → Secrets وحط:\n\n"
-            'GEMINI_API_KEY = "المفتاح بتاعك"'
-        )
-        st.stop()
-
-    model = _secret("GEMINI_MODEL", DEFAULT_MODEL) or DEFAULT_MODEL
-    password = _secret("APP_PASSWORD")
-
-    # كلمة سر بسيطة تمنع أي حد معاه اللينك من استخدام الحصة
-    if password and not st.session_state.get("unlocked"):
-        typed = st.text_input("كلمة سر الجروب", type="password")
-        if st.button("دخول"):
-            if typed.strip() == password:
-                st.session_state["unlocked"] = True
-                st.rerun()
-            else:
-                st.error("كلمة السر غلط. خدها من جروب الكلاس.")
-        st.stop()
-
-    if "messages" not in st.session_state:
-        st.session_state.messages = []
-    if "asked" not in st.session_state:
-        st.session_state.asked = 0
-
     with st.sidebar:
-        st.subheader("حالة الاستخدام")
-        st.write(f"أسئلة النهاردة: **{_used_today()}** من {DAILY_LIMIT}")
-        st.write(f"أسئلتك في الجلسة دي: **{st.session_state.asked}** من {SESSION_LIMIT}")
+        st.write(f"أهلاً **{student}**")
+        if st.button("تسجيل خروج"):
+            for key in ("student", "messages", "asked"):
+                st.session_state.pop(key, None)
+            st.rerun()
+        st.divider()
         st.caption(f"الموديل: {model}")
         if st.button("مسح المحادثة"):
             st.session_state.messages = []
             st.session_state.asked = 0
             st.rerun()
         st.divider()
-        st.caption(
-            "الحصة المجانية للـ API محدودة، فالتطبيق بيقف لوحده لما يوصل للحد. "
-            "متبعتش بيانات مرضى حقيقيين هنا."
-        )
-        with st.expander("أمثلة تقدر تجربها"):
-            st.markdown(
-                "- اشرحلي الفرق بين الـ systolic والـ diastolic.\n"
-                "- لخصلي محاضرة أساسيات التمريض عن الـ vital signs.\n"
-                "- اعمللي 10 أسئلة اختيار من متعدد على الـ asepsis مع الإجابات."
-            )
+        st.caption("الحد اليومي موجود لحماية الحصة المجانية بتاعة الـ API. "
+                   "ممنوع أي بيانات مرضى حقيقيين.")
 
-    if not st.session_state.messages:
-        st.info(
-            "اكتب سؤالك تحت، أو اطلب مني واحدة من دول:\n\n"
-            "- **اشرحلي** موضوع من المحاضرة بأسلوب بسيط\n"
-            "- **لخصلي** فصل أو محاضرة في نقاط\n"
-            "- **اعملي أسئلة** على شكل امتحان مع الإجابات"
-        )
-
-    for msg in st.session_state.messages:
-        with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
-
-    prompt = st.chat_input("اكتب سؤالك في التمريض...")
-
-    if prompt:
-        if len(prompt) > MAX_INPUT_CHARS:
-            st.warning(f"سؤالك طويل أوي. اختصره في {MAX_INPUT_CHARS} حرف وسيبه تاني.")
-            st.stop()
-        if _used_today() >= DAILY_LIMIT:
-            st.warning(
-                "التطبيق وصل للحد اليومي المجاني. جرّب تاني بكرة بعد 10 الصبح، "
-                "أو كلم اللي مسؤول عن التطبيق."
-            )
-            st.stop()
-        if st.session_state.asked >= SESSION_LIMIT:
-            st.warning(
-                "وصلت لحد أسئلتك في الجلسة دي. دوس (مسح المحادثة) في القائمة "
-                "الجانبية وابدأ من جديد."
-            )
-            st.stop()
-
-        st.session_state.messages.append({"role": "user", "content": prompt})
-        with st.chat_message("user"):
-            st.markdown(prompt)
-
-        with st.chat_message("assistant"):
-            with st.spinner("بيفكر..."):
-                answer = ask(prompt, st.session_state.messages[:-1], api_key, model)
-            st.markdown(answer)
-
-        st.session_state.messages.append({"role": "assistant", "content": answer})
-        st.session_state.asked += 1
-        _bump_usage()
-        st.rerun()
+    tab_chat, tab_dash = st.tabs(["اسأل", "لوحة الاستخدام"])
+    with tab_chat:
+        _chat_tab(api_key, model, student)
+    with tab_dash:
+        _dashboard_tab(student)
 
 
-if __name__ == "__main__":
-    main()
+main()
