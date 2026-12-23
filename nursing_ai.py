@@ -146,6 +146,16 @@ STRINGS = {
         "counters_note": ("الأرقام دي من آخر تشغيل للتطبيق. بتتصفر لو الكود اتحدّث "
                           "أو التطبيق قام من جديد."),
         "class_pass": "كلمة سر الجروب",
+        "upload_title": "ارفع محاضرة PDF أو صورة ورقة امتحان",
+        "upload_label": "اختار ملف أو صورة",
+        "upload_ok": "الملف اتحمّل. اسأل براحتك عنه.",
+        "upload_failed": "مقدرتش أقرا الملف. جرب ملف تاني أو صورة أوضح.",
+        "chars": "حرف",
+        "sum_doc": "لخّص الملف",
+        "quiz_doc": "أسئلة من الملف",
+        "remove_doc": "شيل الملف",
+        "sum_doc_prompt": "لخص الملف ده في نقاط منظمة، وقولي أهم الأجزاء اللي لازم أركز عليها.",
+        "quiz_doc_prompt": "اعمللي 15 سؤال امتحان من الملف ده (اختيار من متعدد وصح/غلط)، والإجابات في الآخر.",
         "my_chats": "محادثاتك",
         "untitled": "محادثة جديدة",
         "class_pass_hint": ("انسخها ودوس دخول. أول مرة بس — بعد كده هتفضل داخل لوحدك "
@@ -209,6 +219,16 @@ STRINGS = {
         "counters_note": ("These numbers are since the app last started. They reset when the "
                           "code is updated or the app restarts."),
         "class_pass": "Class password",
+        "upload_title": "Upload a lecture PDF or a photo of an exam paper",
+        "upload_label": "Choose a file or photo",
+        "upload_ok": "File loaded. Ask anything about it.",
+        "upload_failed": "I couldn't read that file. Try another one or a clearer photo.",
+        "chars": "characters",
+        "sum_doc": "Summarise the file",
+        "quiz_doc": "Questions from the file",
+        "remove_doc": "Remove file",
+        "sum_doc_prompt": "Summarise this file in organised bullet points and tell me what to focus on.",
+        "quiz_doc_prompt": "Make me 15 exam questions from this file (MCQ and true/false), answers at the end.",
         "my_chats": "Your chats",
         "untitled": "New chat",
         "class_pass_hint": ("Copy it and log in. First time only - after that you stay logged in "
@@ -442,6 +462,96 @@ div[data-baseweb="menu"] li { color: #0f172a !important; }
 [data-testid="stBottom"] textarea::placeholder { color: #94a3b8 !important; }
 [data-testid="stBottom"] button { background: #eef4f8 !important; color: #0f766e !important; }
 [data-testid="stBottom"] svg { fill: #0f766e !important; color: #0f766e !important; }
+
+/* كلمة السر تبان */
+[data-testid="stCode"], [data-testid="stCodeBlock"] {
+    background: #ecfdf9 !important;
+    border: 2px solid #14b8a6 !important;
+    border-radius: 14px !important;
+}
+[data-testid="stCode"] pre, [data-testid="stCodeBlock"] pre,
+[data-testid="stCode"] code, [data-testid="stCodeBlock"] code {
+    background: transparent !important;
+    color: #0f766e !important;
+    font-weight: 800 !important;
+    font-size: 1.35rem !important;
+    letter-spacing: 1px;
+}
+[data-testid="stCode"] button, [data-testid="stCodeBlock"] button {
+    color: #0f766e !important;
+    background: #ffffff !important;
+}
+[data-testid="stCode"] svg, [data-testid="stCodeBlock"] svg { fill: #0f766e !important; }
+
+/* ============ توحيد الألوان والنصوص ============ */
+.stApp, .stApp p, .stApp span, .stApp label, .stApp li, .stApp strong,
+.stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5,
+.stApp td, .stApp th, .stApp small, .stApp caption,
+[data-testid="stMarkdownContainer"] *, [data-testid="stChatMessage"] *,
+[data-testid="stExpander"] *, [data-testid="stAlert"] *,
+[data-testid="stTable"] * { color: #0f172a; }
+
+.hero, .hero * { color: #ffffff !important; }
+[data-testid="stFormSubmitButton"] button, [data-testid="stFormSubmitButton"] button * {
+    color: #ffffff !important;
+}
+[data-testid="stCaptionContainer"] *, .stCaption * { color: #64748b !important; }
+[data-testid="stWidgetLabel"] *, [data-testid="stWidgetLabel"] p { color: #334155 !important; }
+
+/* الجداول */
+[data-testid="stTable"] table { background: #ffffff !important; border-radius: 12px; }
+[data-testid="stTable"] thead tr th {
+    background: #f1f5f9 !important; color: #0f172a !important; font-weight: 700;
+}
+[data-testid="stTable"] tbody tr td { background: #ffffff !important; color: #0f172a !important; }
+[data-testid="stTable"] tbody tr:nth-child(even) td { background: #f8fafc !important; }
+
+/* التنبيهات */
+[data-testid="stAlert"] { border-radius: 12px !important; }
+
+/* التابات */
+.stTabs [data-baseweb="tab-list"] { border-bottom: 1px solid #e2e8f0; }
+.stTabs [aria-selected="true"] { color: #0f766e !important; }
+
+/* القايمة الجانبية */
+[data-testid="stSidebar"] { background: #ffffff !important; border-left: 1px solid #e2e8f0; }
+[data-testid="stSidebar"] .stButton > button {
+    text-align: right;
+    justify-content: flex-start;
+    background: #ffffff !important;
+    border: 1px solid #e6edf5 !important;
+    color: #0f172a !important;
+    font-weight: 500 !important;
+    font-size: 0.9rem !important;
+    padding: 0.35rem 0.6rem !important;
+}
+[data-testid="stSidebar"] .stButton > button:hover {
+    background: #f0fdfa !important;
+    border-color: #14b8a6 !important;
+}
+
+/* أزرار عامة */
+.stButton > button { color: #0f766e !important; }
+.stDownloadButton > button { color: #0f766e !important; }
+
+/* رسائل الشات */
+[data-testid="stChatMessage"] { background: #ffffff !important; border: 1px solid #e9eff6 !important; }
+
+[data-testid="stChatMessageAvatar"], [data-testid="stChatMessageAvatar"] *,
+[data-testid="stChatMessage"] img {
+    color: initial !important;
+    background: #f1f5f9 !important;
+    border-radius: 50% !important;
+}
+
+.credit {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.82rem;
+    letter-spacing: 0.4px;
+    padding: 18px 0 10px 0;
+}
+.credit b { color: #0f766e; font-weight: 700; }
 </style>
 """
 
@@ -536,10 +646,23 @@ def _friendly_error(exc: Exception) -> str:
     return "حصلت مشكلة مؤقتة في الاتصال. جرّب تاني بعد شوية.\n\n" + text[:300]
 
 
-def ask(message: str, history: list, api_key: str, model: str) -> str:
-    """يسأل الموديل، ويجرب موديلات تانية لو الأول مش متاح، ويعيد المحاولة لو الزحمة لحظية."""
+def ask(message: str, history: list, api_key: str, model: str, doc_text: str = "",
+        image: dict = None) -> str:
+    """يسأل الموديل، ويجرب موديلات تانية لو الأول مش متاح."""
     client = _client(api_key)
-    prompt = SYSTEM_INSTRUCTION + "\n\n" + _build_input(message, history)
+    prompt = SYSTEM_INSTRUCTION + "\n\n"
+    if doc_text:
+        prompt += ("دي محتويات الملف اللي الطالب رفعه:\n" + doc_text[:40000] + "\n\n")
+    prompt += _build_input(message, history)
+
+    contents = prompt
+    if image and image.get("data"):
+        try:
+            from google.genai import types
+            contents = [prompt, types.Part.from_bytes(
+                data=image["data"], mime_type=image.get("mime") or "image/jpeg")]
+        except Exception:
+            contents = prompt
 
     candidates = []
     for name in (model, "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash"):
@@ -554,7 +677,7 @@ def ask(message: str, history: list, api_key: str, model: str) -> str:
             try:
                 reply = client.models.generate_content(
                     model=name,
-                    contents=prompt,
+                    contents=contents,
                     config={"max_output_tokens": MAX_OUTPUT_TOKENS},
                 )
                 text = (getattr(reply, "text", None) or "").strip()
@@ -722,6 +845,13 @@ def build_pdf(turns: list, summary: str, student: str, lang: str) -> bytes:
 # ------------------------------------------------------------------ الشاشات
 
 
+def _credit() -> None:
+    st.markdown(
+        '<div class="credit">Programmed by <b>DR/Omar Diaa</b></div>',
+        unsafe_allow_html=True,
+    )
+
+
 def _hero() -> None:
     st.markdown(
         f'<div class="hero"><h1>{_t("app_name")}</h1><p>{_t("tagline")}</p></div>',
@@ -739,6 +869,69 @@ def _lang_switch(key: str = "lang_switch") -> None:
     if new != lang:
         st.session_state["lang"] = new
         st.rerun()
+
+
+def _extract_text(uploaded) -> str:
+    """يقرا نص ملف PDF أو TXT."""
+    name = (uploaded.name or "").lower()
+    try:
+        data = uploaded.getvalue()
+    except Exception:
+        return ""
+    if name.endswith(".pdf"):
+        try:
+            from pypdf import PdfReader
+            reader = PdfReader(io.BytesIO(data))
+            pages = []
+            for page in reader.pages[:80]:
+                try:
+                    pages.append(page.extract_text() or "")
+                except Exception:
+                    continue
+            return "\n".join(pages).strip()
+        except Exception:
+            return ""
+    try:
+        return data.decode("utf-8", errors="ignore").strip()
+    except Exception:
+        return ""
+
+
+def _uploader(chat: dict) -> None:
+    doc = chat.get("doc") or {}
+    with st.expander(_t("upload_title"), expanded=bool(doc)):
+        uploaded = st.file_uploader(
+            _t("upload_label"), type=["pdf", "txt", "png", "jpg", "jpeg"],
+            key="up_" + str(chat.get("id", "0")),
+        )
+        if uploaded is not None and doc.get("name") != uploaded.name:
+            name = (uploaded.name or "").lower()
+            if name.endswith((".png", ".jpg", ".jpeg")):
+                mime = "image/png" if name.endswith(".png") else "image/jpeg"
+                chat["doc"] = {"name": uploaded.name, "text": "",
+                               "image": {"data": uploaded.getvalue(), "mime": mime}}
+                st.success(_t("upload_ok"))
+                st.rerun()
+            else:
+                text = _extract_text(uploaded)
+                if not text:
+                    st.error(_t("upload_failed"))
+                else:
+                    chat["doc"] = {"name": uploaded.name, "text": text}
+                    st.success(_t("upload_ok"))
+                    st.rerun()
+        if doc:
+            st.caption(str(doc["name"]) + " - " + str(len(doc["text"])) + " " + _t("chars"))
+            col1, col2, col3 = st.columns(3)
+            if col1.button(_t("sum_doc"), key="sdoc_" + str(chat.get("id")), use_container_width=True):
+                st.session_state["_quick"] = _t("sum_doc_prompt")
+                st.rerun()
+            if col2.button(_t("quiz_doc"), key="qdoc_" + str(chat.get("id")), use_container_width=True):
+                st.session_state["_quick"] = _t("quiz_doc_prompt")
+                st.rerun()
+            if col3.button(_t("remove_doc"), key="rdoc_" + str(chat.get("id")), use_container_width=True):
+                chat.pop("doc", None)
+                st.rerun()
 
 
 def _login_screen() -> None:
@@ -796,6 +989,8 @@ def _login_screen() -> None:
                 st.rerun()
             else:
                 st.error(_t("err_admin"))
+
+    _credit()
 
 
 def _chats(store: dict, student: str) -> list:
@@ -902,6 +1097,7 @@ def _chat_screen(api_key: str, model: str, student: str) -> None:
         st.caption(_t("privacy"))
 
     _toolbar(chat, api_key, model, student)
+    _uploader(chat)
     st.divider()
 
     for turn in chat.get("messages", []):
@@ -909,7 +1105,12 @@ def _chat_screen(api_key: str, model: str, student: str) -> None:
         with st.chat_message(turn["role"], avatar=avatar):
             st.markdown(turn["content"])
 
+    _credit()
+
     question = st.chat_input(_t("ask_placeholder"))
+    quick = st.session_state.pop("_quick", None)
+    if quick and not question:
+        question = quick
     if not question:
         return
 
@@ -933,7 +1134,9 @@ def _chat_screen(api_key: str, model: str, student: str) -> None:
 
     with st.chat_message("assistant", avatar="🩺"):
         with st.spinner(_t("thinking")):
-            answer = ask(question, chat["messages"][:-1], api_key, model)
+            _doc = chat.get("doc") or {}
+            answer = ask(question, chat["messages"][:-1], api_key, model,
+                         _doc.get("text", ""), _doc.get("image"))
         st.markdown(answer)
 
     chat["messages"].append({"role": "assistant", "content": answer})
@@ -1001,9 +1204,12 @@ def _admin_screen(model: str) -> None:
         store["questions"] = []
         st.success(_t("reset_ok"))
 
+    _credit()
+
 
 def main() -> None:
-    st.set_page_config(page_title="مساعد التمريض", page_icon="🩺", layout="centered")
+    st.set_page_config(page_title="مساعد التمريض", page_icon="🩺", layout="centered",
+                       initial_sidebar_state="expanded")
     st.markdown(CSS, unsafe_allow_html=True)
 
     st.session_state.setdefault("lang", "ar")
