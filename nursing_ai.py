@@ -32,7 +32,7 @@ except Exception:
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.5-flash"
 MAX_OUTPUT_TOKENS = 1200
 MAX_INPUT_CHARS = 1500
 HISTORY_TURNS = 6
@@ -499,7 +499,7 @@ def ask(message: str, history: list, api_key: str, model: str) -> str:
     prompt = SYSTEM_INSTRUCTION + "\n\n" + _build_input(message, history)
 
     candidates = []
-    for name in (model, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite"):
+    for name in (model, "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash"):
         if name and name not in candidates:
             candidates.append(name)
 
