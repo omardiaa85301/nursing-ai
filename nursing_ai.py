@@ -134,6 +134,16 @@ STRINGS = {
         "updated": "اتحدّث",
         "who_asked": "مين سأل كام سؤال النهاردة",
         "who_logged": "مين دخل الموقع النهاردة",
+        "tab_today": "النهاردة",
+        "tab_customers": "العملاء",
+        "m_customers": "إجمالي العملاء",
+        "customers_title": "كل اللي سجلوا في الموقع",
+        "customers_sub": "الاسم، أول مرة دخل، آخر مرة، وعدد أسئلته.",
+        "joined": "أول مرة",
+        "last_seen": "آخر مرة",
+        "total_qs": "إجمالي الأسئلة",
+        "total_logins": "مرات الدخول",
+        "no_customers": "لسه محدش سجل.",
         "first_login": "أول دخول",
         "last_login": "آخر دخول",
         "login_count": "عدد الدخول",
@@ -213,6 +223,16 @@ STRINGS = {
         "updated": "Updated",
         "who_asked": "Who asked how much today",
         "who_logged": "Who logged in today",
+        "tab_today": "Today",
+        "tab_customers": "Customers",
+        "m_customers": "Total customers",
+        "customers_title": "Everyone who signed up",
+        "customers_sub": "Name, first visit, last visit and how many questions.",
+        "joined": "First seen",
+        "last_seen": "Last seen",
+        "total_qs": "Total questions",
+        "total_logins": "Logins",
+        "no_customers": "Nobody has signed up yet.",
         "first_login": "First login",
         "last_login": "Last login",
         "login_count": "Logins",
@@ -623,6 +643,21 @@ def _t(key: str) -> str:
     return STRINGS.get(lang, STRINGS["ar"]).get(key, key)
 
 
+def _touch_member(store: dict, name: str, field: str) -> None:
+    """يسجل العميل مرة واحدة ويحدث عداده."""
+    if not name:
+        return
+    stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
+    members = store.setdefault("members", {})
+    rec = members.get(name)
+    if rec is None:
+        members[name] = {"first": stamp, "last": stamp, "questions": 0, "logins": 0}
+        rec = members[name]
+    rec["last"] = stamp
+    if field in rec:
+        rec[field] = rec.get(field, 0) + 1
+
+
 def _log_login(store: dict, student: str) -> None:
     """يسجل مين دخل الموقع النهاردة وامتى."""
     if not student:
@@ -666,6 +701,7 @@ def _store() -> dict:
         "students": {},
         "questions": [],
         "logins": {},
+        "members": {},
         "limit": DAILY_LIMIT,
     }
 
@@ -1057,7 +1093,9 @@ def _login_screen() -> None:
                 st.session_state.setdefault("asked", 0)
                 st.session_state.setdefault("summary", "")
                 _remember(name)
-                _log_login(_roll_day(), name.strip())
+                _store_now = _roll_day()
+                _log_login(_store_now, name.strip())
+                _touch_member(_store_now, name.strip(), "logins")
                 st.rerun()
 
     with tab_admin:
@@ -1272,6 +1310,7 @@ def _chat_screen(api_key: str, model: str, student: str) -> None:
     chat["messages"].append({"role": "assistant", "content": answer})
     st.session_state.asked = st.session_state.get("asked", 0) + 1
 
+    _touch_member(store, student, "questions")
     store["count"] += 1
     store["total"] += 1
     store["students"][student] = store["students"].get(student, 0) + 1
@@ -1288,65 +1327,84 @@ def _admin_screen(model: str) -> None:
     st.subheader(_t("dash_title"))
     st.caption(_t("dash_sub"))
 
+    members = store.setdefault("members", {})
+
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric(_t("m_today"), str(store["count"]))
-    c2.metric(_t("m_total"), str(store["total"]))
+    c1.metric(_t("m_customers"), str(len(members)))
+    c2.metric(_t("m_today"), str(store["count"]))
     c3.metric(_t("m_students"), str(len(store["students"])))
     c4.metric(_t("m_limit"), str(store["limit"]))
     st.caption(_t("counters_note"))
 
-    st.divider()
-    st.subheader(_t("settings"))
-    col_a, col_b = st.columns([2, 1])
-    with col_a:
-        new_limit = st.number_input(
-            _t("new_limit"), min_value=10, max_value=5000,
-            value=int(store["limit"]), step=50,
-        )
-    with col_b:
-        st.write("")
-        st.write("")
-        if st.button(_t("update"), use_container_width=True):
-            store["limit"] = int(new_limit)
-            st.success(f'{_t("updated")}: {new_limit}')
-    st.caption(f'{_t("model_label")}: {model}')
+    tab_today, tab_customers = st.tabs([_t("tab_today"), _t("tab_customers")])
 
-    st.divider()
-    st.subheader(_t("who_asked"))
-    if store["students"]:
-        rows = sorted(store["students"].items(), key=lambda kv: kv[1], reverse=True)
-        st.table([{_t("student_label"): name, _t("m_today"): n} for name, n in rows])
-    else:
-        st.caption(_t("no_one"))
+    with tab_today:
+        st.subheader(_t("settings"))
+        col_a, col_b = st.columns([2, 1])
+        with col_a:
+            new_limit = st.number_input(
+                _t("new_limit"), min_value=10, max_value=5000,
+                value=int(store["limit"]), step=10,
+            )
+        with col_b:
+            st.write("")
+            st.write("")
+            if st.button(_t("update"), use_container_width=True):
+                store["limit"] = int(new_limit)
+                st.success(f'{_t("updated")}: {new_limit}')
+        st.caption(f'{_t("model_label")}: {model}')
 
-    st.divider()
-    st.subheader(_t("who_logged"))
-    logins = store.get("logins", {})
-    if logins:
-        rows = sorted(logins.items(), key=lambda kv: kv[1].get("first", ""))
-        st.table([{
-            _t("student_label"): name,
-            _t("first_login"): info.get("first", ""),
-            _t("last_login"): info.get("last", ""),
-            _t("login_count"): info.get("count", 1),
-        } for name, info in rows])
-    else:
-        st.caption(_t("no_logins"))
+        st.divider()
+        st.subheader(_t("who_asked"))
+        if store["students"]:
+            rows = sorted(store["students"].items(), key=lambda kv: kv[1], reverse=True)
+            st.table([{_t("student_label"): name, _t("m_today"): n} for name, n in rows])
+        else:
+            st.caption(_t("no_one"))
 
-    st.divider()
-    st.subheader(_t("last_qs"))
-    if store["questions"]:
-        for item in reversed(store["questions"][-30:]):
-            st.write(f'- **{item["student"]}** ({item["time"]}): {item["q"]}')
-    else:
-        st.caption(_t("none_qs"))
+        st.divider()
+        st.subheader(_t("who_logged"))
+        logins = store.get("logins", {})
+        if logins:
+            rows = sorted(logins.items(), key=lambda kv: kv[1].get("first", ""))
+            st.table([{
+                _t("student_label"): name,
+                _t("first_login"): info.get("first", ""),
+                _t("last_login"): info.get("last", ""),
+                _t("login_count"): info.get("count", 1),
+            } for name, info in rows])
+        else:
+            st.caption(_t("no_logins"))
 
-    st.divider()
-    if st.button(_t("reset_btn")):
-        store["count"] = 0
-        store["students"] = {}
-        store["questions"] = []
-        st.success(_t("reset_ok"))
+        st.divider()
+        st.subheader(_t("last_qs"))
+        if store["questions"]:
+            for item in reversed(store["questions"][-30:]):
+                st.write(f'- **{item["student"]}** ({item["time"]}): {item["q"]}')
+        else:
+            st.caption(_t("none_qs"))
+
+        st.divider()
+        if st.button(_t("reset_btn")):
+            store["count"] = 0
+            store["students"] = {}
+            store["questions"] = []
+            st.success(_t("reset_ok"))
+
+    with tab_customers:
+        st.subheader(_t("customers_title"))
+        st.caption(_t("customers_sub"))
+        if members:
+            rows = sorted(members.items(), key=lambda kv: kv[1].get("last", ""), reverse=True)
+            st.table([{
+                _t("student_label"): name,
+                _t("joined"): info.get("first", ""),
+                _t("last_seen"): info.get("last", ""),
+                _t("total_qs"): info.get("questions", 0),
+                _t("total_logins"): info.get("logins", 0),
+            } for name, info in rows])
+        else:
+            st.caption(_t("no_customers"))
 
     _credit()
 
@@ -1382,7 +1440,9 @@ def main() -> None:
             st.session_state.setdefault("messages", [])
             st.session_state.setdefault("asked", 0)
             st.session_state.setdefault("summary", "")
-            _log_login(_roll_day(), saved_user)
+            _store_now = _roll_day()
+            _log_login(_store_now, saved_user)
+            _touch_member(_store_now, saved_user, "logins")
             role = "student"
 
     if not role:
