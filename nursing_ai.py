@@ -146,7 +146,7 @@ STRINGS = {
         "counters_note": ("الأرقام دي من آخر تشغيل للتطبيق. بتتصفر لو الكود اتحدّث "
                           "أو التطبيق قام من جديد."),
         "class_pass": "كلمة سر الجروب",
-        "upload_title": "ارفع محاضرة PDF أو صوّر ورقة الامتحان",
+        "upload_title": "ارفع محاضرة PDF أو صورة من الكاميرا",
         "upload_label": "PDF أو صورة من الكاميرا أو الاستوديو",
         "upload_ok": "الملف اتحمّل. اسأل براحتك عنه.",
         "upload_failed": "مقدرتش أقرا الملف. جرب ملف تاني أو صورة أوضح.",
@@ -220,7 +220,7 @@ STRINGS = {
         "counters_note": ("These numbers are since the app last started. They reset when the "
                           "code is updated or the app restarts."),
         "class_pass": "Class password",
-        "upload_title": "Upload a lecture PDF or a photo of an exam paper",
+        "upload_title": "Upload a lecture PDF or a photo from your camera",
         "upload_label": "PDF, or a photo from your camera or gallery",
         "upload_ok": "File loaded. Ask anything about it.",
         "upload_failed": "I couldn't read that file. Try another one or a clearer photo.",
@@ -937,6 +937,24 @@ def _extract_text(uploaded) -> str:
         return ""
 
 
+def _doc_chip(chat: dict) -> None:
+    doc = chat.get("doc") or {}
+    if not doc:
+        return
+    with st.container(border=True):
+        st.markdown("\U0001F4CE **" + str(doc.get("name", "")) + "**")
+        col1, col2, col3 = st.columns(3)
+        if col1.button(_t("sum_doc"), key="sdoc_" + str(chat.get("id")), use_container_width=True):
+            st.session_state["_quick"] = _t("sum_doc_prompt")
+            st.rerun()
+        if col2.button(_t("quiz_doc"), key="qdoc_" + str(chat.get("id")), use_container_width=True):
+            st.session_state["_quick"] = _t("quiz_doc_prompt")
+            st.rerun()
+        if col3.button(_t("remove_doc"), key="rdoc_" + str(chat.get("id")), use_container_width=True):
+            chat.pop("doc", None)
+            st.rerun()
+
+
 def _uploader(chat: dict) -> None:
     doc = chat.get("doc") or {}
     with st.expander(_t("upload_title"), expanded=bool(doc)):
@@ -1146,23 +1164,54 @@ def _chat_screen(api_key: str, model: str, student: str) -> None:
                         st.session_state.pop("active", None)
                     st.rerun()
 
+    _doc_chip(chat)
     _toolbar(chat, api_key, model, student)
-    _uploader(chat)
     st.divider()
 
     for turn in chat.get("messages", []):
-        avatar = "U" if turn["role"] == "user" else "A"
+        avatar = "🧑" if turn["role"] == "user" else "🩺"
         with st.chat_message(turn["role"], avatar=avatar):
             st.markdown(turn["content"])
 
     _credit()
 
-    question = st.chat_input(_t("ask_placeholder"))
+    submitted = st.chat_input(
+        _t("ask_placeholder"), accept_file="multiple",
+        file_type=["pdf", "txt", "png", "jpg", "jpeg"], max_upload_size=25,
+    )
     quick = st.session_state.pop("_quick", None)
+
+    question = ""
+    files = []
+    if isinstance(submitted, str):
+        question = submitted
+    elif submitted is not None:
+        question = (getattr(submitted, "text", "") or "").strip()
+        files = list(getattr(submitted, "files", []) or [])
+
+    note = ""
+    for handle in files[:3]:
+        fname = (handle.name or "").lower()
+        if fname.endswith((".png", ".jpg", ".jpeg")):
+            mime = "image/png" if fname.endswith(".png") else "image/jpeg"
+            chat["doc"] = {"name": handle.name, "text": "",
+                           "image": {"data": handle.getvalue(), "mime": mime}}
+            note += "\U0001F4CE " + handle.name + "\n"
+        else:
+            text = _extract_text(handle)
+            if text:
+                chat["doc"] = {"name": handle.name, "text": text}
+                note += "\U0001F4CE " + handle.name + "\n"
+            else:
+                st.warning(_t("upload_failed"))
+
     if quick and not question:
         question = quick
+    if not question and note:
+        question = _t("sum_doc_prompt")
     if not question:
         return
+    shown = (note + "\n" + question).strip()
 
     if len(question) > MAX_INPUT_CHARS:
         st.warning(f"{MAX_INPUT_CHARS}")
@@ -1178,11 +1227,11 @@ def _chat_screen(api_key: str, model: str, student: str) -> None:
     if not chat["title"]:
         chat["title"] = question.strip()[:40]
 
-    chat["messages"].append({"role": "user", "content": question})
-    with st.chat_message("user", avatar="U"):
-        st.markdown(question)
+    chat["messages"].append({"role": "user", "content": shown})
+    with st.chat_message("user", avatar="🧑"):
+        st.markdown(shown)
 
-    with st.chat_message("assistant", avatar="A"):
+    with st.chat_message("assistant", avatar="🩺"):
         with st.spinner(_t("thinking")):
             _doc = chat.get("doc") or {}
             answer = ask(question, chat["messages"][:-1], api_key, model,
