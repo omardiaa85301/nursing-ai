@@ -112,6 +112,9 @@ STRINGS = {
         "ask_placeholder": "كيف أقدر أساعدك؟",
         "thinking": "بيفكر...",
         "limit_day": "التطبيق وصل حده النهاردة",
+        "limit_mine": "وصلت لحدك النهاردة ({limit} سؤال). يرجع تاني بكرة الصبح.",
+        "limit_site": "الموقع وصل حده النهاردة ({limit} سؤال). يرجع تاني بكرة الصبح.",
+        "new_total": "حد الموقع كله في اليوم",
         "limit_session": "وصلت لحدك في الجلسة دي. ابدأ محادثة جديدة.",
         "toolbar": "الملفات والتلخيص",
         "pdf_btn": "تحميل المحادثة PDF",
@@ -129,7 +132,7 @@ STRINGS = {
         "m_students": "طلبة النهاردة",
         "m_limit": "الحد اليومي",
         "settings": "إعدادات",
-        "new_limit": "الحد اليومي للأسئلة",
+        "new_limit": "حد كل طالب في اليوم",
         "update": "تحديث الحد",
         "updated": "اتحدّث",
         "who_asked": "مين سأل كام سؤال النهاردة",
@@ -204,6 +207,9 @@ STRINGS = {
         "ask_placeholder": "How can I help you?",
         "thinking": "Thinking...",
         "limit_day": "The app hit its daily limit",
+        "limit_mine": "You reached your limit today ({limit} questions). Come back tomorrow.",
+        "limit_site": "The site reached its daily limit ({limit} questions). Come back tomorrow.",
+        "new_total": "Site-wide daily cap",
         "limit_session": "You hit the session limit. Start a new chat.",
         "toolbar": "Files and summary",
         "pdf_btn": "Download chat as PDF",
@@ -221,7 +227,7 @@ STRINGS = {
         "m_students": "Students today",
         "m_limit": "Daily limit",
         "settings": "Settings",
-        "new_limit": "Daily question limit",
+        "new_limit": "Daily limit per student",
         "update": "Update limit",
         "updated": "Updated",
         "who_asked": "Who asked how much today",
@@ -709,7 +715,8 @@ def _store() -> dict:
         "logins": {},
         "members": {},
         "days": {},
-        "limit": DAILY_LIMIT,
+        "limit": 10,
+        "total_limit": 2000,
     }
 
 
@@ -1293,8 +1300,12 @@ def _chat_screen(api_key: str, model: str, student: str) -> None:
         st.warning(f"{MAX_INPUT_CHARS}")
         return
 
-    if store["count"] >= store["limit"]:
-        st.error(f'{_t("limit_day")} ({store["limit"]}).')
+    mine = store["students"].get(student, 0)
+    if mine >= store["limit"]:
+        st.error(_t("limit_mine").format(limit=store["limit"]))
+        return
+    if store["count"] >= store.get("total_limit", 2000):
+        st.error(_t("limit_site").format(limit=store.get("total_limit", 2000)))
         return
     if st.session_state.get("asked", 0) >= SESSION_LIMIT:
         st.error(_t("limit_session"))
@@ -1340,7 +1351,7 @@ def _admin_screen(model: str) -> None:
     c1.metric(_t("m_customers"), str(len(members)))
     c2.metric(_t("m_today"), str(store["count"]))
     c3.metric(_t("m_students"), str(len(store["students"])))
-    c4.metric(_t("m_limit"), str(store["limit"]))
+    c4.metric(_t("m_limit"), str(store["limit"]) + " / " + str(store.get("total_limit", 2000)))
     st.caption(_t("counters_note"))
 
     tab_today, tab_customers = st.tabs([_t("tab_today"), _t("tab_customers")])
@@ -1364,18 +1375,20 @@ def _admin_screen(model: str) -> None:
         st.caption(_t("day_note"))
 
         st.subheader(_t("settings"))
-        col_a, col_b = st.columns([2, 1])
+        col_a, col_b = st.columns(2)
         with col_a:
             new_limit = st.number_input(
-                _t("new_limit"), min_value=10, max_value=5000,
-                value=int(store["limit"]), step=10,
+                _t("new_limit"), min_value=1, max_value=500, value=int(store["limit"]), step=1,
             )
         with col_b:
-            st.write("")
-            st.write("")
-            if st.button(_t("update"), use_container_width=True):
-                store["limit"] = int(new_limit)
-                st.success(f'{_t("updated")}: {new_limit}')
+            new_total = st.number_input(
+                _t("new_total"), min_value=50, max_value=50000,
+                value=int(store.get("total_limit", 2000)), step=100,
+            )
+        if st.button(_t("update"), use_container_width=True):
+            store["limit"] = int(new_limit)
+            store["total_limit"] = int(new_total)
+            st.success(_t("updated"))
         st.caption(f'{_t("model_label")}: {model}')
 
         st.divider()
