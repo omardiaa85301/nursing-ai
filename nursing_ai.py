@@ -1,22 +1,44 @@
-"""
-مساعد دراسة التمريض — نسخة الويب (Streamlit + Gemini).
+# مساعد التمريض — تطبيق ويب لطلبة كلية التمريض (Streamlit + Gemini).
+#
+# - دخول الطلبة: اسم + كلمة سر الجروب.
+# - دخول المسؤول: يوزر + باسوورد (لوحة تحكم كاملة، الطلبة مش شايفينها).
+# - واجهة عربي / إنجليزي، والمساعد بيرد بلغة الطالب.
+# - تحميل المحادثة والملخص كملف PDF.
+# المفاتيح بتتقرا من Secrets، مش مكتوبة في الكود.
 
-تسجيل دخول باسم الطالب + لوحة استخدام + شات.
-المفتاح بيتقري من Secrets في إعدادات التطبيق، مش مكتوب جوه الكود.
-"""
 
+import io
 import os
-from datetime import date
+import re
+import time
+from datetime import date, datetime
 
 import streamlit as st
 from google import genai
 
-DEFAULT_MODEL = "gemini-3.8-flash"
+try:
+    from fpdf import FPDF
+    _HAS_FPDF = True
+except Exception:
+    _HAS_FPDF = False
+
+try:
+    import arabic_reshaper
+    from bidi.algorithm import get_display
+    _HAS_BIDI = True
+except Exception:
+    _HAS_BIDI = False
+
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+DEFAULT_MODEL = "gemini-2.5-flash"
 MAX_OUTPUT_TOKENS = 1200
 MAX_INPUT_CHARS = 1500
 HISTORY_TURNS = 6
 DAILY_LIMIT = 400
 SESSION_LIMIT = 60
+FONT_FILE = "Amiri-Regular.ttf"
 
 SYSTEM_INSTRUCTION = """
 انت مساعد مذاكرة لطلبة كلية التمريض (سنة أولى). بتساعدهم يفهموا مادة التمريض
@@ -32,6 +54,7 @@ SYSTEM_INSTRUCTION = """
 قواعد مهمة:
 - رد بنفس لغة الطالب. لو كتب بالعربي، رد بعربي بسيط ومفهوم (مصري مهني).
   سيب المصطلحات الطبية بالإنجليزي بين قوسين لأنها هي اللي في الامتحان.
+- لو الطالب كتب بإنجليزي أو فرنساوي أو أي لغة تانية، رد بنفس اللغة.
 - خلي الرد مختصر ومنظم: عنوان قصير + نقاط. أقصى طول للرد حوالي 250 كلمة،
   إلا لو الطالب طلب أسئلة أو تفصيل أكتر.
 - متخترعش جرعات أدوية أو أرقام دقيقة لو مش متأكد. قول إنه لازم يرجع للمحاضرة
@@ -41,6 +64,368 @@ SYSTEM_INSTRUCTION = """
   أو المشرف المسؤول.
 """.strip()
 
+SUMMARY_PROMPT = {
+    "ar": ("لخّص المحادثة اللي فوق في نقاط قصيرة للطالب: أهم التعريفات، أهم "
+           "المفاهيم، وأي حاجات قالهاله إنه لازم يراجعها. اكتب عنوان لكل جزء. "
+           "متحطش أي حاجة مش موجودة في المحادثة."),
+    "en": ("Summarise the conversation above as short study notes: key definitions, "
+           "key concepts, and anything to revise. Use headings. Do not add anything "
+           "that was not discussed."),
+}
+
+# ------------------------------------------------------------------ نصوص الواجهة
+
+STRINGS = {
+    "ar": {
+        "app_name": "مساعد التمريض",
+        "tagline": "مساعد مذاكرة لطلبة التمريض: يشرح، يلخص، ويعمل أسئلة امتحان.",
+        "disclaimer": ("ده مش بديل عن المحاضرة أو الدكتور، ومش نصيحة طبية لحالة مريض حقيقية."),
+        "tab_student": "دخول الطلبة",
+        "tab_admin": "دخول المسؤول",
+        "name": "اسمك",
+        "group_pass": "كلمة سر الجروب",
+        "btn_login": "دخول",
+        "admin_user": "اسم المستخدم",
+        "admin_pass": "الباسوورد",
+        "btn_admin_login": "دخول المسؤول",
+        "err_name": "اكتب اسمك الأول.",
+        "err_pass": "كلمة السر غلط. خدها من جروب الكلاس.",
+        "err_admin": "اليوزر أو الباسوورد غلط.",
+        "err_no_admin_pass": "مفيش باسوورد للمسؤول متظبط. ضيف ADMIN_PASSWORD في Secrets.",
+        "hello": "أهلاً",
+        "logout": "تسجيل خروج",
+        "clear_chat": "محادثة جديدة",
+        "ask_placeholder": "اكتب سؤالك في التمريض...",
+        "thinking": "بيفكر...",
+        "limit_day": "التطبيق وصل حده النهاردة",
+        "limit_session": "وصلت لحدك في الجلسة دي. ابدأ محادثة جديدة.",
+        "toolbar": "الملفات والتلخيص",
+        "pdf_btn": "تحميل المحادثة PDF",
+        "pdf_help": "بيتحمّل ملف PDF فيه كل الأسئلة والإجابات، جاهز للمذاكرة أو الطباعة.",
+        "summary_btn": "لخّص المحادثة",
+        "summary_empty": "اسأل سؤال الأول وبعدها أقدر ألخصلك.",
+        "summary_title": "ملخص المذاكرة",
+        "pdf_none": "مفيش محادثة تتحول لـ PDF لسه.",
+        "pdf_need_lib": "تصدير PDF مش متاح دلوقتي.",
+        "lang_label": "اللغة",
+        "dash_title": "لوحة تحكم المسؤول",
+        "dash_sub": "الصفحة دي لصاحب الموقع بس.",
+        "m_today": "أسئلة النهاردة",
+        "m_total": "إجمالي الأسئلة",
+        "m_students": "طلبة النهاردة",
+        "m_limit": "الحد اليومي",
+        "settings": "إعدادات",
+        "new_limit": "الحد اليومي للأسئلة",
+        "update": "تحديث الحد",
+        "updated": "اتحدّث",
+        "who_asked": "مين سأل كام سؤال النهاردة",
+        "no_one": "لسه محدش سأل النهاردة.",
+        "last_qs": "آخر الأسئلة",
+        "none_qs": "مفيش أسئلة لسه.",
+        "reset_btn": "تصفير عدادات النهاردة",
+        "reset_ok": "اتصفّرت.",
+        "model_label": "الموديل",
+        "privacy": "ممنوع أي بيانات مرضى حقيقيين.",
+        "q_label": "سؤال",
+        "a_label": "إجابة",
+        "student_label": "الطالب",
+        "date_label": "التاريخ",
+        "pdf_name": "ملخص-المذاكرة.pdf",
+        "counters_note": ("الأرقام دي من آخر تشغيل للتطبيق. بتتصفر لو الكود اتحدّث "
+                          "أو التطبيق قام من جديد."),
+    },
+    "en": {
+        "app_name": "Nursing Assistant",
+        "tagline": "A study assistant for nursing students: explains, summarises and makes exam questions.",
+        "disclaimer": "Not a replacement for your lecture or doctor, and not medical advice for a real patient.",
+        "tab_student": "Student login",
+        "tab_admin": "Admin login",
+        "name": "Your name",
+        "group_pass": "Class password",
+        "btn_login": "Log in",
+        "admin_user": "Username",
+        "admin_pass": "Password",
+        "btn_admin_login": "Admin login",
+        "err_name": "Enter your name first.",
+        "err_pass": "Wrong password. Get it from the class group.",
+        "err_admin": "Wrong username or password.",
+        "err_no_admin_pass": "No admin password set. Add ADMIN_PASSWORD in Secrets.",
+        "hello": "Hi",
+        "logout": "Log out",
+        "clear_chat": "New chat",
+        "ask_placeholder": "Ask your nursing question...",
+        "thinking": "Thinking...",
+        "limit_day": "The app hit its daily limit",
+        "limit_session": "You hit the session limit. Start a new chat.",
+        "toolbar": "Files and summary",
+        "pdf_btn": "Download chat as PDF",
+        "pdf_help": "Downloads a PDF with every question and answer, ready to study or print.",
+        "summary_btn": "Summarise the chat",
+        "summary_empty": "Ask something first, then I can summarise it.",
+        "summary_title": "Study summary",
+        "pdf_none": "No conversation to export yet.",
+        "pdf_need_lib": "PDF export is not available right now.",
+        "lang_label": "Language",
+        "dash_title": "Admin dashboard",
+        "dash_sub": "This page is for the site owner only.",
+        "m_today": "Questions today",
+        "m_total": "Total questions",
+        "m_students": "Students today",
+        "m_limit": "Daily limit",
+        "settings": "Settings",
+        "new_limit": "Daily question limit",
+        "update": "Update limit",
+        "updated": "Updated",
+        "who_asked": "Who asked how much today",
+        "no_one": "Nobody has asked today yet.",
+        "last_qs": "Latest questions",
+        "none_qs": "No questions yet.",
+        "reset_btn": "Reset today's counters",
+        "reset_ok": "Reset.",
+        "model_label": "Model",
+        "privacy": "No real patient data allowed.",
+        "q_label": "Q",
+        "a_label": "A",
+        "student_label": "Student",
+        "date_label": "Date",
+        "pdf_name": "study-notes.pdf",
+        "counters_note": ("These numbers are since the app last started. They reset when the "
+                          "code is updated or the app restarts."),
+    },
+}
+
+CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap');
+
+html, body, [class*="css"], .stMarkdown, p, div, label, input, textarea, button {
+    font-family: 'Cairo', 'Segoe UI', sans-serif !important;
+}
+.stApp {
+    background: radial-gradient(circle at 10% 0%, #e8f6f5 0%, #f6f8fc 45%, #eef2fa 100%) !important;
+    color: #0f172a !important;
+}
+.stApp p, .stApp span, .stApp label, .stApp li, .stApp h1, .stApp h2,
+.stApp h3, .stApp h4, .stApp strong, .stApp small {
+    color: #0f172a;
+}
+.hero p, .hero h1, .hero h1 span, .hero p span { color: #ffffff !important; }
+[data-testid="stMarkdownContainer"] p { color: #0f172a; }
+[data-testid="stWidgetLabel"] p { color: #334155 !important; font-weight: 600; }
+[data-testid="stCaptionContainer"] p, .small-note, .stCaption p { color: #64748b !important; }
+div[data-testid="stTextInput"] input,
+div[data-testid="stNumberInput"] input {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-radius: 12px !important;
+}
+div[data-baseweb="select"] > div {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-radius: 12px !important;
+}
+div[data-baseweb="tab-panel"] { background: transparent !important; }
+.stTabs [data-baseweb="tab"] { color: #475569 !important; }
+.stTabs [aria-selected="true"] { color: #0f766e !important; }
+[data-testid="stMetricValue"] { color: #0f766e !important; }
+[data-testid="stMetricLabel"] p { color: #64748b !important; }
+[data-testid="stExpander"] { background: #ffffff; border-radius: 14px; border: 1px solid #e6edf5; }
+[data-testid="stChatInput"] { background: #ffffff !important; border-radius: 14px; }
+[data-testid="stChatInput"] textarea { color: #0f172a !important; }
+.block-container { padding-top: 2.2rem; max-width: 900px; }
+#MainMenu, footer { visibility: hidden; }
+header[data-testid="stHeader"] { background: transparent; }
+
+.hero {
+    background: linear-gradient(135deg, #0f766e 0%, #14b8a6 55%, #38bdf8 100%);
+    border-radius: 22px;
+    padding: 26px 26px 22px 26px;
+    color: #ffffff;
+    box-shadow: 0 14px 34px rgba(15, 118, 110, 0.22);
+    margin-bottom: 22px;
+}
+.hero h1 { color: #fff; font-size: 1.9rem; margin: 0 0 6px 0; font-weight: 700; }
+.hero p { color: #e6fffb; margin: 0; font-size: 0.98rem; line-height: 1.6; }
+
+.card {
+    background: #ffffff;
+    border: 1px solid #e6edf5;
+    border-radius: 18px;
+    padding: 18px 20px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+    margin-bottom: 16px;
+}
+.small-note { color: #64748b; font-size: 0.85rem; line-height: 1.6; }
+
+div[data-testid="stForm"] {
+    background: #ffffff;
+    border: 1px solid #e6edf5;
+    border-radius: 18px;
+    padding: 20px 20px 8px 20px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+}
+.stButton > button, .stDownloadButton > button {
+    border-radius: 12px;
+    border: 1px solid #d6e2ee;
+    background: #ffffff;
+    color: #0f766e;
+    font-weight: 600;
+    transition: all .15s ease;
+}
+.stButton > button:hover, .stDownloadButton > button:hover {
+    border-color: #14b8a6;
+    background: #f0fdfa;
+    color: #0d5f59;
+}
+.stButton > button[kind="primary"] {
+    background: linear-gradient(135deg, #0f766e, #14b8a6);
+    color: #fff; border: none;
+}
+div[data-testid="stChatMessage"] {
+    background: #ffffff;
+    border: 1px solid #e9eff6;
+    border-radius: 16px;
+    padding: 6px 10px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+}
+div[data-testid="stChatInput"] textarea { border-radius: 14px; }
+div[data-testid="stMetricValue"] { color: #0f766e; font-weight: 700; }
+.stTabs [data-baseweb="tab-list"] { gap: 8px; }
+.stTabs [data-baseweb="tab"] {
+    border-radius: 12px 12px 0 0;
+    padding: 8px 16px;
+    font-weight: 600;
+}
+[data-testid="stSidebar"] { background: #ffffff; border-right: 1px solid #e9eff6; }
+
+/* إخفاء أدوات Streamlit */
+[data-testid="stAppDeployButton"], [data-testid="stToolbar"], [data-testid="stDecoration"],
+#MainMenu, footer { display: none !important; }
+
+/* القوايم المنسدلة */
+[data-testid="stSelectbox"] div[data-baseweb="select"] > div {
+    background: #ffffff !important;
+    border: 1px solid #d6e2ee !important;
+    color: #0f172a !important;
+}
+[data-testid="stSelectbox"] span, [data-testid="stSelectbox"] div,
+[data-testid="stSelectbox"] svg { color: #0f172a !important; fill: #64748b !important; }
+
+/* أزرار +/- */
+[data-testid="stNumberInput"] button {
+    background: #eef4f8 !important;
+    color: #0f172a !important;
+    border: 1px solid #d6e2ee !important;
+}
+[data-testid="stNumberInput"] input { background: #ffffff !important; color: #0f172a !important; }
+[data-testid="stTextInput"] button { background: transparent !important; color: #64748b !important; }
+
+/* زر الدخول */
+[data-testid="stFormSubmitButton"] button {
+    background: linear-gradient(135deg, #0f766e, #14b8a6) !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 12px !important;
+    font-weight: 700 !important;
+    padding: 0.5rem 1rem !important;
+}
+[data-testid="stFormSubmitButton"] button:hover { filter: brightness(1.05); }
+
+/* شريط الشات تحت */
+[data-testid="stBottom"], [data-testid="stBottom"] > div,
+[data-testid="stBottomBlockContainer"] { background: #eef2f8 !important; }
+[data-testid="stChatInput"] {
+    background: #ffffff !important;
+    border: 1px solid #d6e2ee !important;
+    border-radius: 14px !important;
+}
+[data-testid="stChatInput"] textarea { color: #0f172a !important; }
+[data-testid="stChatInput"] button { color: #0f766e !important; }
+[data-testid="stSidebar"] p, [data-testid="stSidebar"] span,
+[data-testid="stSidebar"] label { color: #0f172a; }
+
+/* حقول الإدخال والقوايم في الوضع الغامق */
+div[data-baseweb="input"], div[data-baseweb="base-input"],
+div[data-baseweb="textarea"] {
+    background: #ffffff !important;
+    border: 1px solid #d6e2ee !important;
+    border-radius: 12px !important;
+}
+div[data-baseweb="input"] input, div[data-baseweb="textarea"] textarea {
+    background: #ffffff !important;
+    color: #0f172a !important;
+}
+[data-testid="stSelectbox"] div[data-baseweb="select"] div,
+[data-testid="stSelectbox"] div[data-baseweb="select"] span {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+}
+[data-testid="stSelectbox"] svg { fill: #64748b !important; }
+ul[data-testid="stSelectboxVirtualDropdown"], div[data-baseweb="popover"] ul,
+div[data-baseweb="menu"] {
+    background: #ffffff !important;
+    color: #0f172a !important;
+}
+div[data-baseweb="menu"] li { color: #0f172a !important; }
+
+/* عناصر الإدخال في النسخة الجديدة من Streamlit */
+[data-testid="stTextInputRootElement"], [data-testid="stTextInputField"],
+[data-testid="stNumberInputContainer"], [data-testid="stNumberInput"] input {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #d6e2ee !important;
+}
+[data-testid="stTextInputRootElement"] { border-radius: 12px !important; }
+[data-testid="stTextInput"] button { background: transparent !important; color: #64748b !important; }
+[data-testid="stSelectbox"] [role="group"],
+[data-testid="stSelectbox"] input,
+[data-testid="stSelectbox"] button {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #d6e2ee !important;
+}
+[data-testid="stSelectbox"] [role="group"] { border-radius: 12px !important; }
+[data-testid="stSelectbox"] svg { fill: #64748b !important; color: #64748b !important; }
+[role="listbox"], [role="option"] { background: #ffffff !important; color: #0f172a !important; }
+[data-testid="stNumberInput"] button { background: #eef4f8 !important; color: #0f172a !important; }
+
+/* فرض الوضع الفاتح حتى لو المتصفح غامق */
+:root, .stApp, body {
+    --background-color: #f6f8fc !important;
+    --secondary-background-color: #ffffff !important;
+    --text-color: #0f172a !important;
+    --primary-color: #0f766e !important;
+    color-scheme: light !important;
+}
+[data-testid="stBottom"] textarea, [data-testid="stChatInput"] textarea,
+[data-testid="stBottom"] input, [data-testid="stChatInput"] input {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-radius: 12px !important;
+}
+[data-testid="stChatInputContainer"], [data-testid="stBottom"] [role="group"],
+[data-testid="stChatInput"] [role="group"] {
+    background: #ffffff !important;
+    border: 1px solid #d6e2ee !important;
+    border-radius: 14px !important;
+}
+
+[data-testid="stBottom"], [data-testid="stBottom"] div,
+[data-testid="stBottom"] [role="group"] {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #e6edf5 !important;
+}
+[data-testid="stBottom"] { border-top: 1px solid #e6edf5 !important; }
+[data-testid="stBottom"] textarea::placeholder { color: #94a3b8 !important; }
+[data-testid="stBottom"] button { background: #eef4f8 !important; color: #0f766e !important; }
+[data-testid="stBottom"] svg { fill: #0f766e !important; color: #0f766e !important; }
+</style>
+"""
+
+
+# ------------------------------------------------------------------ أدوات مساعدة
+
 
 def _secret(name: str, default: str = "") -> str:
     try:
@@ -49,9 +434,21 @@ def _secret(name: str, default: str = "") -> str:
         return os.environ.get(name, default)
 
 
+def _t(key: str) -> str:
+    lang = st.session_state.get("lang", "ar")
+    return STRINGS.get(lang, STRINGS["ar"]).get(key, key)
+
+
 @st.cache_resource
 def _store() -> dict:
-    return {"day": "", "count": 0, "students": {}, "questions": []}
+    return {
+        "day": "",
+        "count": 0,
+        "total": 0,
+        "students": {},
+        "questions": [],
+        "limit": DAILY_LIMIT,
+    }
 
 
 def _roll_day() -> dict:
@@ -97,92 +494,353 @@ def _friendly_error(exc: Exception) -> str:
 
 
 def ask(message: str, history: list, api_key: str, model: str) -> str:
+    """يسأل الموديل، ويجرب موديلات تانية لو الأول مش متاح، ويعيد المحاولة لو الزحمة لحظية."""
     client = _client(api_key)
     prompt = SYSTEM_INSTRUCTION + "\n\n" + _build_input(message, history)
 
-    candidates = [model]
-    for fallback in ("gemini-3.8-flash", "gemini-2.5-flash"):
-        if fallback not in candidates:
-            candidates.append(fallback)
+    candidates = []
+    for name in (model, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.8-flash"):
+        if name and name not in candidates:
+            candidates.append(name)
 
     last_error = None
-    for name in candidates:
-        try:
-            reply = client.models.generate_content(
-                model=name,
-                contents=prompt,
-                config={"max_output_tokens": MAX_OUTPUT_TOKENS},
-            )
-            text = (getattr(reply, "text", None) or "").strip()
-            if text:
-                return text
-            last_error = RuntimeError("empty reply")
-        except Exception as exc:
-            last_error = exc
-            low = str(exc).lower()
-            if ("401" in str(exc) or "429" in str(exc) or "unauthenticated" in low
-                    or "quota" in low or "api key" in low):
-                break
+    quota_hit = False
 
+    for name in candidates:
+        for attempt in (1, 2):
+            try:
+                reply = client.models.generate_content(
+                    model=name,
+                    contents=prompt,
+                    config={"max_output_tokens": MAX_OUTPUT_TOKENS},
+                )
+                text = (getattr(reply, "text", None) or "").strip()
+                if text:
+                    return text
+                last_error = RuntimeError("empty reply")
+                break
+            except Exception as exc:
+                last_error = exc
+                low = str(exc).lower()
+                text_err = str(exc)
+
+                # مفتاح غلط: مفيش فايدة من تجربة موديل تاني
+                if "401" in text_err or "unauthenticated" in low or "api key not valid" in low:
+                    return _friendly_error(exc)
+
+                busy = ("429" in text_err or "resource_exhausted" in low or "quota" in low)
+                if busy:
+                    quota_hit = True
+                    if attempt == 1:
+                        time.sleep(7)   # زحمة لحظية: نجرب تاني بعد شوية
+                        continue
+                break  # جرّب الموديل اللي بعده
+
+    if quota_hit:
+        return ("جوجل رافضة الطلبات دلوقتي: يا إما الحصة المجانية خلصت، يا إما في ضغط "
+                "لحظي على المفتاح. استنى دقيقة وجرّب تاني، ولو فضلت، الحصة بترجع تاني "
+                "الساعة 10 صباحاً بتوقيت القاهرة.")
     return _friendly_error(last_error if last_error else Exception("unknown"))
 
 
-def _login_screen() -> None:
-    st.title("مساعد التمريض")
-    st.caption(
-        "مساعد مذاكرة لطلبة التمريض: يشرح، يلخص، ويعمل أسئلة امتحان. "
-        "ده مش بديل عن المحاضرة أو الدكتور، ومش نصيحة طبية لحالة مريض حقيقية."
+# ------------------------------------------------------------------ PDF
+
+_KEEP = re.compile(
+    r"[^\u0009\u000A\u0020-\u00FF\u0600-\u06FF\u0750-\u077F\uFB50-\uFEFF\u200C-\u200F\u2010-\u201F]"
+)
+
+
+def _clean(text: str) -> str:
+    text = text.replace("\u200f", "").replace("\u200e", "")
+    return _KEEP.sub("", text)
+
+
+def _plain(text: str) -> str:
+    """يشيل علامات الماركداون عشان تطلع نضيفة في الـ PDF."""
+    out = []
+    for line in text.split("\n"):
+        line = line.rstrip()
+        stripped = line.lstrip()
+        hashes = len(stripped) - len(stripped.lstrip("#"))
+        if hashes:
+            stripped = stripped[hashes:].strip()
+            line = stripped
+        line = line.replace("**", "").replace("__", "")
+        line = re.sub(r"(?<![\w*])\*(?![\s*])", "", line)
+        line = line.replace("`", "")
+        if line.lstrip().startswith("- "):
+            indent = len(line) - len(line.lstrip())
+            line = " " * indent + "• " + line.lstrip()[2:]
+        out.append(line)
+    return "\n".join(out)
+
+
+def _is_arabic(text: str) -> bool:
+    return bool(re.search(r"[\u0600-\u06FF\uFB50-\uFEFF]", text))
+
+
+def _shape(text: str) -> str:
+    if _HAS_BIDI and _is_arabic(text):
+        try:
+            return get_display(arabic_reshaper.reshape(text))
+        except Exception:
+            return text
+    return text
+
+
+def _font_path() -> str:
+    for path in (
+        os.path.join(BASE_DIR, FONT_FILE),
+        "/usr/share/fonts/truetype/amiri/" + FONT_FILE,
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    ):
+        if os.path.exists(path):
+            return path
+    return ""
+
+
+def build_pdf(turns: list, summary: str, student: str, lang: str) -> bytes:
+    """يرجع ملف PDF كـ bytes، أو b"" لو مكتبة الـ PDF مش موجودة."""
+    if not _HAS_FPDF:
+        return b""
+
+    class _NotesPDF(FPDF):
+        family = "Helvetica"
+
+        def footer(self):
+            self.set_y(-14)
+            self.set_font(self.family, size=8)
+            self.set_text_color(150, 160, 175)
+            self.cell(0, 8, str(self.page_no()), align="C")
+
+    pdf = _NotesPDF(format="A4")
+    pdf.set_auto_page_break(auto=True, margin=18)
+    pdf.add_page()
+
+    font = _font_path()
+    if font:
+        pdf.add_font("app", "", font)
+        family = "app"
+    else:
+        family = "Helvetica"
+    pdf.family = family
+    pdf.set_font(family, size=10)
+
+    ar = lang == "ar"
+    title = "ملخص المذاكرة" if ar else "Study notes"
+    sub = "مساعد التمريض" if ar else "Nursing Assistant"
+    student_line = ("الطالب: " if ar else "Student: ") + student
+    date_line = ("التاريخ: " if ar else "Date: ") + datetime.now().strftime("%Y-%m-%d")
+
+    pdf.set_fill_color(15, 118, 110)
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_font(family, size=18)
+    pdf.cell(0, 14, _shape(title), new_x="LMARGIN", new_y="NEXT", align="C", fill=True)
+    pdf.set_font(family, size=11)
+    pdf.cell(0, 9, _shape(sub), new_x="LMARGIN", new_y="NEXT", align="C", fill=True)
+    pdf.set_text_color(60, 60, 60)
+    pdf.set_font(family, size=10)
+    pdf.cell(0, 7, _shape(student_line + "    " + date_line),
+             new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.ln(4)
+
+    def block(label: str, body: str, color):
+        pdf.set_text_color(*color)
+        pdf.set_font(family, size=10)
+        pdf.multi_cell(0, 6, _shape(label), align="R" if _is_arabic(label) else "L",
+                       new_x="LMARGIN", new_y="NEXT")
+        pdf.set_text_color(30, 30, 30)
+        pdf.set_font(family, size=11)
+        for raw_line in _plain(_clean(body)).split("\n"):
+            line = raw_line.rstrip()
+            if not line.strip():
+                pdf.ln(2)
+                continue
+            align = "R" if _is_arabic(line) else "L"
+            pdf.multi_cell(0, 6.5, _shape(line), align=align,
+                            new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(3)
+
+    if summary.strip():
+        block(("ملخص سريع" if ar else "Quick summary"), summary, (15, 118, 110))
+        pdf.set_draw_color(214, 226, 238)
+        pdf.line(pdf.l_margin, pdf.get_y(), pdf.w - pdf.r_margin, pdf.get_y())
+        pdf.ln(5)
+
+    for index, turn in enumerate(turns, start=1):
+        if turn.get("role") == "user":
+            label = f"{_t('q_label') if False else ('سؤال' if ar else 'Question')} {index}"
+            block(label, turn.get("content", ""), (15, 118, 110))
+        else:
+            block(("إجابة" if ar else "Answer"), turn.get("content", ""), (100, 116, 139))
+
+    out = pdf.output()
+    return bytes(out)
+
+
+# ------------------------------------------------------------------ الشاشات
+
+
+def _hero() -> None:
+    st.markdown(
+        f'<div class="hero"><h1>{_t("app_name")}</h1><p>{_t("tagline")}</p></div>',
+        unsafe_allow_html=True,
     )
-    st.divider()
-    st.subheader("تسجيل الدخول")
 
-    with st.form("login"):
-        name = st.text_input("اسمك")
-        group_password = st.text_input("كلمة سر الجروب", type="password")
-        ok = st.form_submit_button("دخول")
 
-    if ok:
-        expected = _secret("APP_PASSWORD")
-        if not name.strip():
-            st.error("اكتب اسمك الأول.")
-            return
-        if expected and group_password.strip() != expected:
-            st.error("كلمة السر غلط. خدها من جروب الكلاس.")
-            return
-        st.session_state["student"] = name.strip()
-        st.session_state.setdefault("messages", [])
-        st.session_state.setdefault("asked", 0)
+def _lang_switch(key: str = "lang_switch") -> None:
+    lang = st.session_state.get("lang", "ar")
+    choice = st.selectbox(
+        _t("lang_label"), ["العربية", "English"],
+        index=0 if lang == "ar" else 1, key=key,
+    )
+    new = "ar" if choice == "العربية" else "en"
+    if new != lang:
+        st.session_state["lang"] = new
         st.rerun()
 
 
-def _chat_tab(api_key: str, model: str, student: str) -> None:
+def _login_screen() -> None:
+    _hero()
+    st.markdown(
+        f'<div class="small-note">{_t("disclaimer")}</div>', unsafe_allow_html=True
+    )
+    st.write("")
+    _lang_switch()
+
+    tab_student, tab_admin = st.tabs([_t("tab_student"), _t("tab_admin")])
+
+    with tab_student:
+        with st.form("login_student"):
+            name = st.text_input(_t("name"))
+            group_password = st.text_input(_t("group_pass"), type="password")
+            ok = st.form_submit_button(_t("btn_login"), type="primary",
+                                       use_container_width=True)
+
+        if ok:
+            expected = _secret("APP_PASSWORD")
+            if not name.strip():
+                st.error(_t("err_name"))
+            elif expected and group_password.strip() != expected:
+                st.error(_t("err_pass"))
+            else:
+                st.session_state["student"] = name.strip()
+                st.session_state["role"] = "student"
+                st.session_state.setdefault("messages", [])
+                st.session_state.setdefault("asked", 0)
+                st.session_state.setdefault("summary", "")
+                st.rerun()
+
+    with tab_admin:
+        with st.form("login_admin"):
+            admin_user = st.text_input(_t("admin_user"))
+            admin_pass = st.text_input(_t("admin_pass"), type="password")
+            ok_admin = st.form_submit_button(_t("btn_admin_login"), type="primary",
+                                             use_container_width=True)
+
+        if ok_admin:
+            expected_user = _secret("ADMIN_USER", "admin").strip()
+            expected_pass = _secret("ADMIN_PASSWORD").strip()
+            if not expected_pass:
+                st.error(_t("err_no_admin_pass"))
+            elif admin_user.strip() == expected_user and admin_pass.strip() == expected_pass:
+                st.session_state["role"] = "admin"
+                st.session_state["student"] = admin_user.strip()
+                st.rerun()
+            else:
+                st.error(_t("err_admin"))
+
+
+def _toolbar(api_key: str, model: str, student: str) -> None:
+    """زرين: تلخيص المحادثة، وتحميل PDF."""
+    turns = st.session_state.get("messages", [])
+
+    col1, col2 = st.columns(2)
+    with col1:
+        if st.button(_t("summary_btn"), use_container_width=True):
+            if not turns:
+                st.info(_t("summary_empty"))
+            else:
+                with st.spinner(_t("thinking")):
+                    text = "\n".join(
+                        ("الطالب: " if t["role"] == "user" else "المساعد: ") + t["content"]
+                        for t in turns
+                    )
+                    lang = st.session_state.get("lang", "ar")
+                    st.session_state["summary"] = ask(
+                        SUMMARY_PROMPT.get(lang, SUMMARY_PROMPT["ar"]) + "\n\n" + text,
+                        [], api_key, model,
+                    )
+    with col2:
+        if turns:
+            data = build_pdf(turns, st.session_state.get("summary", ""), student,
+                             st.session_state.get("lang", "ar"))
+            if data:
+                st.download_button(
+                    _t("pdf_btn"), data=data, mime="application/pdf",
+                    file_name=_t("pdf_name"), use_container_width=True,
+                )
+            else:
+                st.caption(_t("pdf_need_lib"))
+        else:
+            st.button(_t("pdf_btn"), disabled=True, use_container_width=True)
+
+    summary = st.session_state.get("summary", "")
+    if summary:
+        with st.expander(_t("summary_title"), expanded=True):
+            st.markdown(summary)
+        st.caption(_t("pdf_help"))
+
+
+def _chat_screen(api_key: str, model: str, student: str) -> None:
+    _hero()
+
+    with st.sidebar:
+        st.write(f'{_t("hello")} **{student}**')
+        _lang_switch()
+        if st.button(_t("clear_chat"), use_container_width=True):
+            st.session_state.messages = []
+            st.session_state.asked = 0
+            st.session_state.summary = ""
+            st.rerun()
+        if st.button(_t("logout"), use_container_width=True):
+            for key in ("role", "student", "messages", "asked", "summary"):
+                st.session_state.pop(key, None)
+            st.rerun()
+        st.divider()
+        st.caption(f'{_t("model_label")}: {model}')
+        st.caption(_t("privacy"))
+
+    _toolbar(api_key, model, student)
+    st.divider()
+
     for turn in st.session_state.get("messages", []):
-        with st.chat_message(turn["role"]):
+        avatar = "🧑" if turn["role"] == "user" else "🩺"
+        with st.chat_message(turn["role"], avatar=avatar):
             st.markdown(turn["content"])
 
-    question = st.chat_input("اكتب سؤالك في التمريض...")
+    question = st.chat_input(_t("ask_placeholder"))
     if not question:
         return
 
     if len(question) > MAX_INPUT_CHARS:
-        st.warning(f"السؤال طويل. خليه أقل من {MAX_INPUT_CHARS} حرف.")
+        st.warning(f"{MAX_INPUT_CHARS}")
         return
 
     store = _roll_day()
-    if store["count"] >= DAILY_LIMIT:
-        st.error(f"التطبيق وصل حده النهاردة ({DAILY_LIMIT} سؤال). "
-                 "الحصة بترجع تاني الساعة 10 صباحاً بتوقيت القاهرة تقريباً.")
+    if store["count"] >= store["limit"]:
+        st.error(f'{_t("limit_day")} ({store["limit"]}).')
         return
     if st.session_state.get("asked", 0) >= SESSION_LIMIT:
-        st.error(f"وصلت لحدك في الجلسة دي ({SESSION_LIMIT} سؤال). امسح المحادثة وابدأ من جديد.")
+        st.error(_t("limit_session"))
         return
 
     st.session_state.messages.append({"role": "user", "content": question})
-    with st.chat_message("user"):
+    with st.chat_message("user", avatar="🧑"):
         st.markdown(question)
 
-    with st.chat_message("assistant"):
-        with st.spinner("بيفكر..."):
+    with st.chat_message("assistant", avatar="🩺"):
+        with st.spinner(_t("thinking")):
             answer = ask(question, st.session_state.messages[:-1], api_key, model)
         st.markdown(answer)
 
@@ -190,40 +848,73 @@ def _chat_tab(api_key: str, model: str, student: str) -> None:
     st.session_state.asked = st.session_state.get("asked", 0) + 1
 
     store["count"] += 1
+    store["total"] += 1
     store["students"][student] = store["students"].get(student, 0) + 1
-    store["questions"].append({"student": student, "q": question[:120]})
+    store["questions"].append({
+        "student": student,
+        "q": question[:160],
+        "time": datetime.now().strftime("%H:%M"),
+    })
 
 
-def _dashboard_tab(student: str) -> None:
+def _admin_screen(model: str) -> None:
     store = _roll_day()
-    st.subheader("لوحة الاستخدام — النهاردة")
+    _hero()
+    st.subheader(_t("dash_title"))
+    st.caption(_t("dash_sub"))
 
-    c1, c2, c3 = st.columns(3)
-    c1.metric("أسئلة النهاردة", str(store["count"]))
-    c2.metric("الحد اليومي", str(DAILY_LIMIT))
-    c3.metric("أسئلتك في الجلسة", str(st.session_state.get("asked", 0)))
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric(_t("m_today"), str(store["count"]))
+    c2.metric(_t("m_total"), str(store["total"]))
+    c3.metric(_t("m_students"), str(len(store["students"])))
+    c4.metric(_t("m_limit"), str(store["limit"]))
+    st.caption(_t("counters_note"))
 
     st.divider()
-    st.write("**مين سأل كام سؤال النهاردة**")
+    st.subheader(_t("settings"))
+    col_a, col_b = st.columns([2, 1])
+    with col_a:
+        new_limit = st.number_input(
+            _t("new_limit"), min_value=10, max_value=5000,
+            value=int(store["limit"]), step=50,
+        )
+    with col_b:
+        st.write("")
+        st.write("")
+        if st.button(_t("update"), use_container_width=True):
+            store["limit"] = int(new_limit)
+            st.success(f'{_t("updated")}: {new_limit}')
+    st.caption(f'{_t("model_label")}: {model}')
+
+    st.divider()
+    st.subheader(_t("who_asked"))
     if store["students"]:
         rows = sorted(store["students"].items(), key=lambda kv: kv[1], reverse=True)
-        st.table([{"الطالب": name, "عدد الأسئلة": n} for name, n in rows])
+        st.table([{_t("student_label"): name, _t("m_today"): n} for name, n in rows])
     else:
-        st.caption("لسه محدش سأل النهاردة.")
+        st.caption(_t("no_one"))
 
     st.divider()
-    st.write("**آخر الأسئلة**")
+    st.subheader(_t("last_qs"))
     if store["questions"]:
-        for item in reversed(store["questions"][-15:]):
-            st.write(f"- {item['student']}: {item['q']}")
+        for item in reversed(store["questions"][-30:]):
+            st.write(f'- **{item["student"]}** ({item["time"]}): {item["q"]}')
     else:
-        st.caption("مفيش أسئلة لسه.")
+        st.caption(_t("none_qs"))
 
-    st.caption("الأرقام دي بتتصفر كل يوم الساعة 12 بالليل.")
+    st.divider()
+    if st.button(_t("reset_btn")):
+        store["count"] = 0
+        store["students"] = {}
+        store["questions"] = []
+        st.success(_t("reset_ok"))
 
 
 def main() -> None:
     st.set_page_config(page_title="مساعد التمريض", page_icon="🩺", layout="centered")
+    st.markdown(CSS, unsafe_allow_html=True)
+
+    st.session_state.setdefault("lang", "ar")
 
     api_key = _secret("GEMINI_API_KEY")
     if not api_key:
@@ -234,40 +925,25 @@ def main() -> None:
         )
         st.stop()
 
-    if not st.session_state.get("student"):
+    model = _secret("GEMINI_MODEL", DEFAULT_MODEL) or DEFAULT_MODEL
+    role = st.session_state.get("role")
+
+    if not role:
         _login_screen()
         st.stop()
 
-    student = st.session_state["student"]
-    model = _secret("GEMINI_MODEL", DEFAULT_MODEL) or DEFAULT_MODEL
+    if role == "admin":
+        with st.sidebar:
+            _lang_switch()
+            if st.button(_t("logout"), use_container_width=True):
+                for key in ("role", "student", "messages", "asked", "summary"):
+                    st.session_state.pop(key, None)
+                st.rerun()
+        _admin_screen(model)
+        return
 
-    st.title("مساعد التمريض")
-    st.caption(
-        "مساعد مذاكرة لطلبة التمريض: يشرح، يلخص، ويعمل أسئلة امتحان. "
-        "ده مش بديل عن المحاضرة أو الدكتور، ومش نصيحة طبية لحالة مريض حقيقية."
-    )
-
-    with st.sidebar:
-        st.write(f"أهلاً **{student}**")
-        if st.button("تسجيل خروج"):
-            for key in ("student", "messages", "asked"):
-                st.session_state.pop(key, None)
-            st.rerun()
-        st.divider()
-        st.caption(f"الموديل: {model}")
-        if st.button("مسح المحادثة"):
-            st.session_state.messages = []
-            st.session_state.asked = 0
-            st.rerun()
-        st.divider()
-        st.caption("الحد اليومي موجود لحماية الحصة المجانية بتاعة الـ API. "
-                   "ممنوع أي بيانات مرضى حقيقيين.")
-
-    tab_chat, tab_dash = st.tabs(["اسأل", "لوحة الاستخدام"])
-    with tab_chat:
-        _chat_tab(api_key, model, student)
-    with tab_dash:
-        _dashboard_tab(student)
+    _chat_screen(api_key, model, st.session_state.get("student", ""))
 
 
-main()
+if __name__ == "__main__":
+    main()
