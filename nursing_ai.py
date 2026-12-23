@@ -499,7 +499,7 @@ def ask(message: str, history: list, api_key: str, model: str) -> str:
     prompt = SYSTEM_INSTRUCTION + "\n\n" + _build_input(message, history)
 
     candidates = []
-    for name in (model, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.8-flash"):
+    for name in (model, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite"):
         if name and name not in candidates:
             candidates.append(name)
 
@@ -507,7 +507,7 @@ def ask(message: str, history: list, api_key: str, model: str) -> str:
     quota_hit = False
 
     for name in candidates:
-        for attempt in (1, 2):
+        for attempt in (1,):
             try:
                 reply = client.models.generate_content(
                     model=name,
@@ -531,16 +531,14 @@ def ask(message: str, history: list, api_key: str, model: str) -> str:
                 busy = ("429" in text_err or "resource_exhausted" in low or "quota" in low)
                 if busy:
                     quota_hit = True
-                    if attempt == 1:
-                        time.sleep(7)   # زحمة لحظية: نجرب تاني بعد شوية
-                        continue
                 break  # جرّب الموديل اللي بعده
 
+    raw = str(last_error)[:400] if last_error else ""
     if quota_hit:
         return ("جوجل رافضة الطلبات دلوقتي: يا إما الحصة المجانية خلصت، يا إما في ضغط "
-                "لحظي على المفتاح. استنى دقيقة وجرّب تاني، ولو فضلت، الحصة بترجع تاني "
-                "الساعة 10 صباحاً بتوقيت القاهرة.")
-    return _friendly_error(last_error if last_error else Exception("unknown"))
+                "لحظي على المفتاح.\n\n**تفاصيل الخطأ:**\n```\n" + raw + "\n```")
+    return _friendly_error(last_error if last_error else Exception("unknown")) + \
+        "\n\n**تفاصيل الخطأ:**\n```\n" + raw + "\n```"
 
 
 # ------------------------------------------------------------------ PDF
