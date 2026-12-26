@@ -289,126 +289,101 @@ CSS = """
 html, body, [class*="css"], .stMarkdown, p, div, label, input, textarea, button {
     font-family: 'Cairo', 'Segoe UI', sans-serif !important;
 }
-.stApp {
-    background: radial-gradient(circle at 10% 0%, #e8f6f5 0%, #f6f8fc 45%, #eef2fa 100%) !important;
-    color: #0f172a !important;
-}
-.stApp p, .stApp span, .stApp label, .stApp li, .stApp h1, .stApp h2,
-.stApp h3, .stApp h4, .stApp strong, .stApp small {
-    color: #0f172a;
-}
-.hero p, .hero h1, .hero h1 span, .hero p span { color: #ffffff !important; }
-[data-testid="stMarkdownContainer"] p { color: #0f172a; }
-[data-testid="stWidgetLabel"] p { color: #334155 !important; font-weight: 600; }
-[data-testid="stCaptionContainer"] p, .small-note, .stCaption p { color: #64748b !important; }
-div[data-testid="stTextInput"] input,
-div[data-testid="stNumberInput"] input {
-    background: #ffffff !important;
-    color: #0f172a !important;
-    border-radius: 12px !important;
-}
-div[data-baseweb="select"] > div {
-    background: #ffffff !important;
-    color: #0f172a !important;
-    border-radius: 12px !important;
-}
-div[data-baseweb="tab-panel"] { background: transparent !important; }
-.stTabs [data-baseweb="tab"] { color: #475569 !important; }
-.stTabs [aria-selected="true"] { color: #0f766e !important; }
-[data-testid="stMetricValue"] { color: #0f766e !important; }
-[data-testid="stMetricLabel"] p { color: #64748b !important; }
-[data-testid="stExpander"] { background: #ffffff; border-radius: 14px; border: 1px solid #e6edf5; }
-[data-testid="stChatInput"] { background: #ffffff !important; border-radius: 14px; }
-[data-testid="stChatInput"] textarea { color: #0f172a !important; }
-.block-container { padding-top: 2.2rem; max-width: 900px; }
-#MainMenu, footer { visibility: hidden; }
-header[data-testid="stHeader"] { background: transparent; }
 
+/* ---------- متغيرات الثيم ---------- */
+:root, .stApp, body {
+    --background-color: #0b0f14 !important;
+    --secondary-background-color: #131a22 !important;
+    --text-color: #e8eef6 !important;
+    --primary-color: #14b8a6 !important;
+    color-scheme: dark !important;
+}
+
+/* ---------- الخلفية ---------- */
+.stApp { background: #0b0f14 !important; color: #e8eef6 !important; }
+header[data-testid="stHeader"] { background: transparent !important; }
+.block-container { padding-top: 2.2rem; max-width: 900px; padding-bottom: 150px !important; }
+#MainMenu, footer,
+[data-testid="stAppDeployButton"], [data-testid="stToolbar"], [data-testid="stDecoration"] {
+    display: none !important;
+}
+
+/* ---------- النصوص ---------- */
+.stApp p, .stApp span, .stApp label, .stApp li, .stApp strong, .stApp small,
+.stApp h1, .stApp h2, .stApp h3, .stApp h4,
+[data-testid="stMarkdownContainer"] *,
+[data-testid="stWidgetLabel"] p,
+[data-testid="stExpander"] *,
+[data-testid="stAlert"] * { color: #e8eef6 !important; }
+
+[data-testid="stCaptionContainer"] p, .small-note { color: #93a3b5 !important; }
+[data-testid="stWidgetLabel"] p { color: #c2ceda !important; font-weight: 600; }
+
+/* ---------- الهيدر ---------- */
 .hero {
     background: linear-gradient(135deg, #0f766e 0%, #14b8a6 55%, #38bdf8 100%);
     border-radius: 22px;
     padding: 26px 26px 22px 26px;
-    color: #ffffff;
-    box-shadow: 0 14px 34px rgba(15, 118, 110, 0.22);
+    box-shadow: 0 14px 34px rgba(20, 184, 166, 0.18);
     margin-bottom: 22px;
 }
-.hero h1 { color: #fff; font-size: 1.9rem; margin: 0 0 6px 0; font-weight: 700; }
-.hero p { color: #e6fffb; margin: 0; font-size: 0.98rem; line-height: 1.6; }
+.hero h1 { color: #ffffff !important; font-size: 1.9rem; margin: 0 0 6px 0; font-weight: 700; }
+.hero p { color: #e6fffb !important; margin: 0; font-size: 0.98rem; line-height: 1.6; }
+.hero * { color: #ffffff !important; }
 
+/* ---------- الكروت ---------- */
 .card {
-    background: #ffffff;
-    border: 1px solid #e6edf5;
+    background: #131a22;
+    border: 1px solid #223040;
     border-radius: 18px;
     padding: 18px 20px;
-    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
     margin-bottom: 16px;
 }
-.small-note { color: #64748b; font-size: 0.85rem; line-height: 1.6; }
 
-div[data-testid="stForm"] {
-    background: #ffffff;
-    border: 1px solid #e6edf5;
-    border-radius: 18px;
-    padding: 20px 20px 8px 20px;
-    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+/* ---------- الحقول ---------- */
+div[data-baseweb="input"], div[data-baseweb="base-input"],
+div[data-baseweb="textarea"], div[data-baseweb="select"] > div,
+[data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"] {
+    background: #131a22 !important;
+    border: 1px solid #223040 !important;
+    border-radius: 12px !important;
 }
+div[data-baseweb="input"] input, div[data-baseweb="textarea"] textarea,
+div[data-testid="stTextInput"] input, div[data-testid="stNumberInput"] input {
+    background: #131a22 !important;
+    color: #e8eef6 !important;
+}
+div[data-baseweb="input"] input::placeholder,
+div[data-testid="stTextInput"] input::placeholder { color: #6b7c8f !important; }
+
+/* ---------- القوايم المنسدلة ---------- */
+[data-testid="stSelectbox"] div[data-baseweb="select"] div,
+[data-testid="stSelectbox"] div[data-baseweb="select"] span,
+[data-testid="stSelectbox"] [role="group"] {
+    background: #131a22 !important;
+    color: #e8eef6 !important;
+}
+[data-testid="stSelectbox"] svg { fill: #93a3b5 !important; color: #93a3b5 !important; }
+div[data-baseweb="popover"] ul, div[data-baseweb="menu"],
+[role="listbox"], [role="option"] {
+    background: #131a22 !important;
+    color: #e8eef6 !important;
+}
+div[data-baseweb="menu"] li, [role="option"] * { color: #e8eef6 !important; }
+
+/* ---------- الأزرار ---------- */
 .stButton > button, .stDownloadButton > button {
     border-radius: 12px;
-    border: 1px solid #d6e2ee;
-    background: #ffffff;
-    color: #0f766e;
+    border: 1px solid #2b3d4f;
+    background: #131a22;
+    color: #14b8a6 !important;
     font-weight: 600;
-    transition: all .15s ease;
 }
 .stButton > button:hover, .stDownloadButton > button:hover {
     border-color: #14b8a6;
-    background: #f0fdfa;
-    color: #0d5f59;
+    background: #10202a;
+    color: #5eead4 !important;
 }
-.stButton > button[kind="primary"] {
-    background: linear-gradient(135deg, #0f766e, #14b8a6);
-    color: #fff; border: none;
-}
-div[data-testid="stChatMessage"] {
-    background: #ffffff;
-    border: 1px solid #e9eff6;
-    border-radius: 16px;
-    padding: 6px 10px;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
-}
-div[data-testid="stChatInput"] textarea { border-radius: 14px; }
-div[data-testid="stMetricValue"] { color: #0f766e; font-weight: 700; }
-.stTabs [data-baseweb="tab-list"] { gap: 8px; }
-.stTabs [data-baseweb="tab"] {
-    border-radius: 12px 12px 0 0;
-    padding: 8px 16px;
-    font-weight: 600;
-}
-[data-testid="stSidebar"] { background: #ffffff; border-right: 1px solid #e9eff6; }
-
-/* إخفاء أدوات Streamlit */
-[data-testid="stAppDeployButton"], [data-testid="stToolbar"], [data-testid="stDecoration"],
-#MainMenu, footer { display: none !important; }
-
-/* القوايم المنسدلة */
-[data-testid="stSelectbox"] div[data-baseweb="select"] > div {
-    background: #ffffff !important;
-    border: 1px solid #d6e2ee !important;
-    color: #0f172a !important;
-}
-[data-testid="stSelectbox"] span, [data-testid="stSelectbox"] div,
-[data-testid="stSelectbox"] svg { color: #0f172a !important; fill: #64748b !important; }
-
-/* أزرار +/- */
-[data-testid="stNumberInput"] button {
-    background: #eef4f8 !important;
-    color: #0f172a !important;
-    border: 1px solid #d6e2ee !important;
-}
-[data-testid="stNumberInput"] input { background: #ffffff !important; color: #0f172a !important; }
-[data-testid="stTextInput"] button { background: transparent !important; color: #64748b !important; }
-
-/* زر الدخول */
 [data-testid="stFormSubmitButton"] button {
     background: linear-gradient(135deg, #0f766e, #14b8a6) !important;
     color: #ffffff !important;
@@ -417,267 +392,113 @@ div[data-testid="stMetricValue"] { color: #0f766e; font-weight: 700; }
     font-weight: 700 !important;
     padding: 0.5rem 1rem !important;
 }
-[data-testid="stFormSubmitButton"] button:hover { filter: brightness(1.05); }
+[data-testid="stFormSubmitButton"] button * { color: #ffffff !important; }
 
-/* شريط الشات تحت */
+/* ---------- الشات ---------- */
+div[data-testid="stChatMessage"] {
+    background: #131a22;
+    border: 1px solid #223040;
+    border-radius: 16px;
+    padding: 6px 10px;
+}
+[data-testid="stChatMessage"] * { color: #e8eef6 !important; }
+[data-testid="stChatMessageAvatar"] { background: #14b8a6 !important; }
+[data-testid="stChatMessageAvatar"] * { color: #0b0f14 !important; }
+
 [data-testid="stBottom"], [data-testid="stBottom"] > div,
-[data-testid="stBottomBlockContainer"] { background: #eef2f8 !important; }
+[data-testid="stBottomBlockContainer"] { background: #0b0f14 !important; }
+[data-testid="stBottom"] { border-top: 1px solid #223040 !important; }
 [data-testid="stChatInput"] {
-    background: #ffffff !important;
-    border: 1px solid #d6e2ee !important;
+    background: #131a22 !important;
+    border: 1px solid #223040 !important;
     border-radius: 14px !important;
 }
-[data-testid="stChatInput"] textarea { color: #0f172a !important; }
-[data-testid="stChatInput"] button { color: #0f766e !important; }
-[data-testid="stSidebar"] p, [data-testid="stSidebar"] span,
-[data-testid="stSidebar"] label { color: #0f172a; }
+[data-testid="stChatInput"] textarea {
+    background: #131a22 !important;
+    color: #e8eef6 !important;
+}
+[data-testid="stChatInput"] textarea::placeholder { color: #6b7c8f !important; }
+[data-testid="stChatInput"] button { background: transparent !important; }
+[data-testid="stChatInput"] button svg,
+[data-testid="stChatInput"] button svg path { fill: #14b8a6 !important; color: #14b8a6 !important; }
 
-/* حقول الإدخال والقوايم في الوضع الغامق */
-div[data-baseweb="input"], div[data-baseweb="base-input"],
-div[data-baseweb="textarea"] {
-    background: #ffffff !important;
-    border: 1px solid #d6e2ee !important;
-    border-radius: 12px !important;
-}
-div[data-baseweb="input"] input, div[data-baseweb="textarea"] textarea {
-    background: #ffffff !important;
-    color: #0f172a !important;
-}
-[data-testid="stSelectbox"] div[data-baseweb="select"] div,
-[data-testid="stSelectbox"] div[data-baseweb="select"] span {
-    background-color: #ffffff !important;
-    color: #0f172a !important;
-}
-[data-testid="stSelectbox"] svg { fill: #64748b !important; }
-ul[data-testid="stSelectboxVirtualDropdown"], div[data-baseweb="popover"] ul,
-div[data-baseweb="menu"] {
-    background: #ffffff !important;
-    color: #0f172a !important;
-}
-div[data-baseweb="menu"] li { color: #0f172a !important; }
+/* ---------- التابات ---------- */
+.stTabs [data-baseweb="tab-list"] { gap: 8px; border-bottom: 1px solid #223040; }
+.stTabs [data-baseweb="tab"] { color: #93a3b5 !important; font-weight: 600; }
+.stTabs [aria-selected="true"] { color: #14b8a6 !important; }
 
-/* عناصر الإدخال في النسخة الجديدة من Streamlit */
-[data-testid="stTextInputRootElement"], [data-testid="stTextInputField"],
-[data-testid="stNumberInputContainer"], [data-testid="stNumberInput"] input {
-    background: #ffffff !important;
-    color: #0f172a !important;
-    border-color: #d6e2ee !important;
-}
-[data-testid="stTextInputRootElement"] { border-radius: 12px !important; }
-[data-testid="stTextInput"] button { background: transparent !important; color: #64748b !important; }
-[data-testid="stSelectbox"] [role="group"],
-[data-testid="stSelectbox"] input,
-[data-testid="stSelectbox"] button {
-    background: #ffffff !important;
-    color: #0f172a !important;
-    border-color: #d6e2ee !important;
-}
-[data-testid="stSelectbox"] [role="group"] { border-radius: 12px !important; }
-[data-testid="stSelectbox"] svg { fill: #64748b !important; color: #64748b !important; }
-[role="listbox"], [role="option"] { background: #ffffff !important; color: #0f172a !important; }
-[data-testid="stNumberInput"] button { background: #eef4f8 !important; color: #0f172a !important; }
-
-/* فرض الوضع الفاتح حتى لو المتصفح غامق */
-:root, .stApp, body {
-    --background-color: #f6f8fc !important;
-    --secondary-background-color: #ffffff !important;
-    --text-color: #0f172a !important;
-    --primary-color: #0f766e !important;
-    color-scheme: light !important;
-}
-[data-testid="stBottom"] textarea, [data-testid="stChatInput"] textarea,
-[data-testid="stBottom"] input, [data-testid="stChatInput"] input {
-    background: #ffffff !important;
-    color: #0f172a !important;
-    border-radius: 12px !important;
-}
-[data-testid="stChatInputContainer"], [data-testid="stBottom"] [role="group"],
-[data-testid="stChatInput"] [role="group"] {
-    background: #ffffff !important;
-    border: 1px solid #d6e2ee !important;
-    border-radius: 14px !important;
-}
-
-[data-testid="stBottom"], [data-testid="stBottom"] div,
-[data-testid="stBottom"] [role="group"] {
-    background: #ffffff !important;
-    color: #0f172a !important;
-    border-color: #e6edf5 !important;
-}
-[data-testid="stBottom"] { border-top: 1px solid #e6edf5 !important; }
-[data-testid="stBottom"] textarea::placeholder { color: #94a3b8 !important; }
-[data-testid="stBottom"] button { background: #eef4f8 !important; color: #0f766e !important; }
-[data-testid="stBottom"] svg { fill: #0f766e !important; color: #0f766e !important; }
-
-/* كلمة السر تبان */
-[data-testid="stCode"], [data-testid="stCodeBlock"] {
-    background: #ecfdf9 !important;
-    border: 2px solid #14b8a6 !important;
-    border-radius: 14px !important;
-}
-[data-testid="stCode"] pre, [data-testid="stCodeBlock"] pre,
-[data-testid="stCode"] code, [data-testid="stCodeBlock"] code {
-    background: transparent !important;
-    color: #0f766e !important;
-    font-weight: 800 !important;
-    font-size: 1.35rem !important;
-    letter-spacing: 1px;
-}
-[data-testid="stCode"] button, [data-testid="stCodeBlock"] button {
-    color: #0f766e !important;
-    background: #ffffff !important;
-}
-[data-testid="stCode"] svg, [data-testid="stCodeBlock"] svg { fill: #0f766e !important; }
-
-/* ============ توحيد الألوان والنصوص ============ */
-.stApp, .stApp p, .stApp span, .stApp label, .stApp li, .stApp strong,
-.stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5,
-.stApp td, .stApp th, .stApp small, .stApp caption,
-[data-testid="stMarkdownContainer"] *, [data-testid="stChatMessage"] *,
-[data-testid="stExpander"] *, [data-testid="stAlert"] *,
-[data-testid="stTable"] * { color: #0f172a; }
-
-.hero, .hero * { color: #ffffff !important; }
-[data-testid="stFormSubmitButton"] button, [data-testid="stFormSubmitButton"] button * {
-    color: #ffffff !important;
-}
-[data-testid="stCaptionContainer"] *, .stCaption * { color: #64748b !important; }
-[data-testid="stWidgetLabel"] *, [data-testid="stWidgetLabel"] p { color: #334155 !important; }
-
-/* الجداول */
-[data-testid="stTable"] table { background: #ffffff !important; border-radius: 12px; }
-[data-testid="stTable"] thead tr th {
-    background: #f1f5f9 !important; color: #0f172a !important; font-weight: 700;
-}
-[data-testid="stTable"] tbody tr td { background: #ffffff !important; color: #0f172a !important; }
-[data-testid="stTable"] tbody tr:nth-child(even) td { background: #f8fafc !important; }
-
-/* التنبيهات */
-[data-testid="stAlert"] { border-radius: 12px !important; }
-
-/* التابات */
-.stTabs [data-baseweb="tab-list"] { border-bottom: 1px solid #e2e8f0; }
-.stTabs [aria-selected="true"] { color: #0f766e !important; }
-
-/* القايمة الجانبية */
-[data-testid="stSidebar"] { background: #ffffff !important; border-left: 1px solid #e2e8f0; }
+/* ---------- القايمة الجانبية ---------- */
+[data-testid="stSidebar"] { background: #0e141b !important; border-left: 1px solid #223040; }
+[data-testid="stSidebar"] * { color: #e8eef6 !important; }
 [data-testid="stSidebar"] .stButton > button {
     text-align: right;
     justify-content: flex-start;
-    background: #ffffff !important;
-    border: 1px solid #e6edf5 !important;
-    color: #0f172a !important;
+    background: #131a22 !important;
+    border: 1px solid #223040 !important;
+    color: #e8eef6 !important;
     font-weight: 500 !important;
     font-size: 0.9rem !important;
     padding: 0.35rem 0.6rem !important;
 }
 [data-testid="stSidebar"] .stButton > button:hover {
-    background: #f0fdfa !important;
+    background: #10202a !important;
     border-color: #14b8a6 !important;
 }
 
-/* أزرار عامة */
-.stButton > button { color: #0f766e !important; }
-.stDownloadButton > button { color: #0f766e !important; }
-
-/* رسائل الشات */
-[data-testid="stChatMessage"] { background: #ffffff !important; border: 1px solid #e9eff6 !important; }
-
-[data-testid="stChatMessageAvatar"], [data-testid="stChatMessageAvatar"] *,
-[data-testid="stChatMessage"] img {
-    color: initial !important;
-    background: #f1f5f9 !important;
-    border-radius: 50% !important;
+/* ---------- الإكسباندر ---------- */
+[data-testid="stExpander"] details {
+    background: #131a22 !important;
+    border: 1px solid #223040 !important;
+    border-radius: 14px !important;
 }
+[data-testid="stExpander"] summary { color: #e8eef6 !important; }
+[data-testid="stExpander"] svg { fill: #93a3b5 !important; }
 
+/* ---------- الجداول ---------- */
+[data-testid="stTable"] table { background: #131a22 !important; border-radius: 12px; }
+[data-testid="stTable"] thead tr th { background: #182231 !important; color: #e8eef6 !important; font-weight: 700; }
+[data-testid="stTable"] tbody tr td { background: #131a22 !important; color: #e8eef6 !important; }
+
+/* ---------- رافع الملفات ---------- */
+[data-testid="stFileUploaderDropzone"] {
+    background: #131a22 !important;
+    border: 1.5px dashed #2b3d4f !important;
+    border-radius: 14px !important;
+}
+[data-testid="stFileUploaderDropzone"] * { background: transparent !important; color: #93a3b5 !important; }
+[data-testid="stFileUploaderDropzone"] button {
+    background: #14b8a6 !important;
+    color: #0b0f14 !important;
+    border: none !important;
+    border-radius: 10px !important;
+}
+[data-testid="stFileUploaderDropzone"] button * { color: #0b0f14 !important; }
+
+/* ---------- كلمة السر ---------- */
+[data-testid="stCode"], [data-testid="stCodeBlock"] {
+    background: #10202a !important;
+    border: 1px solid #14b8a6 !important;
+    border-radius: 14px !important;
+}
+[data-testid="stCode"] pre, [data-testid="stCodeBlock"] pre,
+[data-testid="stCode"] code, [data-testid="stCodeBlock"] code {
+    background: transparent !important;
+    color: #5eead4 !important;
+    font-weight: 800 !important;
+    font-size: 1.35rem !important;
+    letter-spacing: 1px;
+}
+[data-testid="stCode"] svg, [data-testid="stCodeBlock"] svg { fill: #5eead4 !important; }
+
+/* ---------- التذييل ---------- */
 .credit {
     text-align: center;
-    color: #94a3b8;
+    color: #5b6b7d !important;
     font-size: 0.82rem;
     letter-spacing: 0.4px;
     padding: 18px 0 10px 0;
 }
-.credit b { color: #0f766e; font-weight: 700; }
-
-.block-container { padding-bottom: 150px !important; }
-.stApp { background: #eef2f7 !important; }
-[data-testid="stChatMessageAvatar"] {
-    background: #0f766e !important;
-    color: #ffffff !important;
-    font-weight: 700 !important;
-}
-[data-testid="stChatMessageAvatar"] * { color: #ffffff !important; }
-
-/* رافع الملفات */
-[data-testid="stFileUploaderDropzone"] {
-    background: #ffffff !important;
-    border: 1.5px dashed #14b8a6 !important;
-    border-radius: 14px !important;
-}
-[data-testid="stFileUploaderDropzone"] * {
-    background: transparent !important;
-    color: #0f172a !important;
-}
-[data-testid="stFileUploaderDropzone"] button {
-    background: #0f766e !important;
-    color: #ffffff !important;
-    border: none !important;
-    border-radius: 10px !important;
-}
-[data-testid="stFileUploaderDropzone"] button * { color: #ffffff !important; }
-[data-testid="stFileUploaderDropzoneInstructions"] * { color: #64748b !important; }
-
-/* الإكسباندر */
-[data-testid="stExpander"] details {
-    border: 1px solid #e2e8f0 !important;
-    border-radius: 14px !important;
-    background: #ffffff !important;
-}
-[data-testid="stExpander"] summary { color: #0f172a !important; }
-[data-testid="stExpander"] summary:hover { color: #0f766e !important; }
-[data-testid="stExpander"] svg { fill: #64748b !important; }
-
-/* ================= dark theme ================= */
-.stApp { background: #000000 !important; color: #ffffff !important; }
-.stApp p, .stApp span, .stApp label, .stApp li, .stApp h1, .stApp h2,
-.stApp h3, .stApp h4, .stApp strong, .stApp small,
-[data-testid="stMarkdownContainer"] p,
-[data-testid="stWidgetLabel"] p,
-[data-testid="stCaptionContainer"] p, .small-note, .stCaption p,
-[data-testid="stMetricValue"], [data-testid="stMetricLabel"] p {
-    color: #ffffff !important;
-}
-[data-testid="stExpander"] { background: #0b0b0b !important; border: 1px solid #262626 !important; }
-[data-testid="stExpander"] summary { color: #ffffff !important; }
-div[data-testid="stTextInput"] input,
-div[data-testid="stNumberInput"] input,
-div[data-baseweb="select"] > div {
-    background: #111111 !important; color: #ffffff !important;
-    border: 1px solid #333333 !important;
-}
-[data-testid="stChatInput"] {
-    background: #111111 !important; border: 1px solid #333333 !important;
-    border-radius: 14px !important;
-}
-[data-testid="stChatInput"] textarea {
-    background: #111111 !important; color: #ffffff !important;
-}
-[data-testid="stChatInput"] textarea::placeholder { color: #9ca3af !important; }
-[data-testid="stChatInput"] button {
-    background: #000000 !important; border: 1px solid #ffffff !important;
-    border-radius: 10px !important;
-}
-[data-testid="stChatInput"] button svg,
-[data-testid="stChatInput"] button svg path,
-[data-testid="stChatInput"] button svg use {
-    fill: #ffffff !important; stroke: #ffffff !important; color: #ffffff !important;
-}
-[data-testid="stChatInput"] button:hover { background: #1f1f1f !important; }
-.stTabs [data-baseweb="tab"] { color: #d1d5db !important; }
-.stTabs [aria-selected="true"] { color: #ffffff !important; }
-header[data-testid="stHeader"] { background: #000000 !important; }
-section[data-testid="stSidebar"] { background: #0b0b0b !important; }
-
+.credit b { color: #14b8a6 !important; font-weight: 700; }
 </style>
 """
 
