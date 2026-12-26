@@ -537,6 +537,41 @@ div[data-testid="stChatMessage"] {
     background-position: center !important;
     background-size: 58% 58% !important;
 }
+/* ---------- زرار رفع الملفات (+) ---------- */
+[data-testid="stPopover"] > button,
+[data-testid="stPopover"] button[data-testid="stPopoverButton"] {
+    background: #131a22 !important;
+    border: 1px solid #2b3d4f !important;
+    border-radius: 50% !important;
+    width: 2.5rem !important;
+    height: 2.5rem !important;
+    min-width: 2.5rem !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-shadow: none !important;
+}
+[data-testid="stPopover"] > button:hover,
+[data-testid="stPopover"] button[data-testid="stPopoverButton"]:hover {
+    border-color: #14b8a6 !important;
+    background: #10202a !important;
+}
+[data-testid="stPopover"] > button p,
+[data-testid="stPopover"] button p {
+    color: #14b8a6 !important;
+    font-size: 1.5rem !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+[data-testid="stPopover"] > button svg,
+[data-testid="stPopover"] button svg {
+    fill: #14b8a6 !important;
+    color: #14b8a6 !important;
+}
 </style>
 """
 
@@ -1010,7 +1045,7 @@ def _doc_chip(chat: dict) -> None:
 
 def _uploader(chat: dict) -> None:
     doc = chat.get("doc") or {}
-    with st.expander(_t("upload_title"), expanded=bool(doc)):
+    with st.popover("+"):
         uploaded = st.file_uploader(
             _t("upload_label"), type=["pdf", "txt", "png", "jpg", "jpeg"],
             key="up_" + str(chat.get("id", "0")),
@@ -1293,10 +1328,20 @@ def _chat_screen(api_key: str, model: str, student: str) -> None:
 
     with st.chat_message("assistant", avatar="🩺"):
         _doc = chat.get("doc") or {}
-        answer = st.write_stream(
-            ask_stream(question, chat["messages"][:-1], api_key, model,
-                       _doc.get("text", ""), _doc.get("image"), student)
-        )
+        wait_box = st.empty()
+        wait_box.markdown("\u23f3 *" + _t("thinking") + "*")
+        _stream = ask_stream(question, chat["messages"][:-1], api_key, model,
+                             _doc.get("text", ""), _doc.get("image"), student)
+        _first = next(_stream, "")
+        wait_box.empty()
+
+        def _chain():
+            if _first:
+                yield _first
+            for _piece in _stream:
+                yield _piece
+
+        answer = st.write_stream(_chain())
 
     chat["messages"].append({"role": "assistant", "content": answer})
     st.session_state.asked = st.session_state.get("asked", 0) + 1
