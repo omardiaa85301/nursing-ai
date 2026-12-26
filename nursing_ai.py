@@ -34,7 +34,7 @@ except Exception:
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 DEFAULT_MODEL = "gemini-3.5-flash"
-MAX_OUTPUT_TOKENS = 8192
+MAX_OUTPUT_TOKENS = 4096
 MAX_INPUT_CHARS = 1500
 HISTORY_TURNS = 4
 DAILY_LIMIT = 400
@@ -499,6 +499,44 @@ div[data-testid="stChatMessage"] {
     padding: 18px 0 10px 0;
 }
 .credit b { color: #14b8a6 !important; font-weight: 700; }
+/* ---------- زر الإرسال في الشات (سهم) ---------- */
+[data-testid="stChatInput"] button,
+[data-testid="stChatInputSubmitButton"] {
+    background: #14b8a6 !important;
+    border: none !important;
+    border-radius: 50% !important;
+    width: 2.2rem !important;
+    height: 2.2rem !important;
+    min-width: 2.2rem !important;
+    padding: 0 !important;
+    margin: 0 0 0 0.35rem !important;
+    position: relative !important;
+    overflow: hidden !important;
+    box-shadow: none !important;
+}
+[data-testid="stChatInput"] button:hover,
+[data-testid="stChatInputSubmitButton"]:hover {
+    background: #5eead4 !important;
+}
+[data-testid="stChatInput"] button svg,
+[data-testid="stChatInput"] button img,
+[data-testid="stChatInput"] button span,
+[data-testid="stChatInput"] button div,
+[data-testid="stChatInputSubmitButton"] svg,
+[data-testid="stChatInputSubmitButton"] span {
+    display: none !important;
+    background: transparent !important;
+}
+[data-testid="stChatInput"] button::after,
+[data-testid="stChatInputSubmitButton"]::after {
+    content: "" !important;
+    position: absolute !important;
+    top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%230b0f14' d='M12 3.5l7.5 8.5h-5v8.5h-5V12h-5z'/></svg>") !important;
+    background-repeat: no-repeat !important;
+    background-position: center !important;
+    background-size: 58% 58% !important;
+}
 </style>
 """
 
@@ -720,32 +758,37 @@ def ask_stream(message: str, history: list, api_key: str, model: str, doc_text: 
     quota_hit = False
 
     for name in candidates:
-        try:
-            stream = client.models.generate_content_stream(
-                model=name,
-                contents=contents,
-                config={"max_output_tokens": MAX_OUTPUT_TOKENS},
-            )
-            got_any = False
-            for chunk in stream:
-                piece = getattr(chunk, "text", None) or ""
-                if piece:
-                    got_any = True
-                    yield piece
-            if got_any:
-                return
-            last_error = RuntimeError("empty reply")
-            continue
-        except Exception as exc:
-            last_error = exc
-            low = str(exc).lower()
-            text_err = str(exc)
-            if "401" in text_err or "unauthenticated" in low or "api key not valid" in low:
-                yield _friendly_error(exc)
-                return
-            if "429" in text_err or "resource_exhausted" in low or "quota" in low:
-                quota_hit = True
-            continue
+        for thinking_off in (True, False):
+            try:
+                cfg = {"max_output_tokens": MAX_OUTPUT_TOKENS}
+                if thinking_off:
+                    cfg["thinking_config"] = {"thinking_budget": 0}
+                stream = client.models.generate_content_stream(
+                    model=name,
+                    contents=contents,
+                    config=cfg,
+                )
+                got_any = False
+                for chunk in stream:
+                    piece = getattr(chunk, "text", None) or ""
+                    if piece:
+                        got_any = True
+                        yield piece
+                if got_any:
+                    return
+                last_error = RuntimeError("empty reply")
+                break
+            except Exception as exc:
+                last_error = exc
+                low = str(exc).lower()
+                text_err = str(exc)
+                if "401" in text_err or "unauthenticated" in low or "api key not valid" in low:
+                    yield _friendly_error(exc)
+                    return
+                if "429" in text_err or "resource_exhausted" in low or "quota" in low:
+                    quota_hit = True
+                    break
+                continue
 
     raw = str(last_error)[:400] if last_error else ""
     if quota_hit:
