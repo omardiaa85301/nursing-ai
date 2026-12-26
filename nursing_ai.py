@@ -636,6 +636,48 @@ div[data-baseweb="menu"] li { color: #0f172a !important; }
 [data-testid="stExpander"] summary { color: #0f172a !important; }
 [data-testid="stExpander"] summary:hover { color: #0f766e !important; }
 [data-testid="stExpander"] svg { fill: #64748b !important; }
+
+/* ================= dark theme ================= */
+.stApp { background: #000000 !important; color: #ffffff !important; }
+.stApp p, .stApp span, .stApp label, .stApp li, .stApp h1, .stApp h2,
+.stApp h3, .stApp h4, .stApp strong, .stApp small,
+[data-testid="stMarkdownContainer"] p,
+[data-testid="stWidgetLabel"] p,
+[data-testid="stCaptionContainer"] p, .small-note, .stCaption p,
+[data-testid="stMetricValue"], [data-testid="stMetricLabel"] p {
+    color: #ffffff !important;
+}
+[data-testid="stExpander"] { background: #0b0b0b !important; border: 1px solid #262626 !important; }
+[data-testid="stExpander"] summary { color: #ffffff !important; }
+div[data-testid="stTextInput"] input,
+div[data-testid="stNumberInput"] input,
+div[data-baseweb="select"] > div {
+    background: #111111 !important; color: #ffffff !important;
+    border: 1px solid #333333 !important;
+}
+[data-testid="stChatInput"] {
+    background: #111111 !important; border: 1px solid #333333 !important;
+    border-radius: 14px !important;
+}
+[data-testid="stChatInput"] textarea {
+    background: #111111 !important; color: #ffffff !important;
+}
+[data-testid="stChatInput"] textarea::placeholder { color: #9ca3af !important; }
+[data-testid="stChatInput"] button {
+    background: #000000 !important; border: 1px solid #ffffff !important;
+    border-radius: 10px !important;
+}
+[data-testid="stChatInput"] button svg,
+[data-testid="stChatInput"] button svg path,
+[data-testid="stChatInput"] button svg use {
+    fill: #ffffff !important; stroke: #ffffff !important; color: #ffffff !important;
+}
+[data-testid="stChatInput"] button:hover { background: #1f1f1f !important; }
+.stTabs [data-baseweb="tab"] { color: #d1d5db !important; }
+.stTabs [aria-selected="true"] { color: #ffffff !important; }
+header[data-testid="stHeader"] { background: #000000 !important; }
+section[data-testid="stSidebar"] { background: #0b0b0b !important; }
+
 </style>
 """
 
@@ -825,6 +867,73 @@ def ask(message: str, history: list, api_key: str, model: str, doc_text: str = "
                 "لحظي على المفتاح.\n\n**تفاصيل الخطأ:**\n```\n" + raw + "\n```")
     return _friendly_error(last_error if last_error else Exception("unknown")) + \
         "\n\n**تفاصيل الخطأ:**\n```\n" + raw + "\n```"
+
+
+def ask_stream(message: str, history: list, api_key: str, model: str, doc_text: str = "",
+               image: dict = None, student: str = ""):
+    """زي ask بس بيرجع الرد حرف حرف مع ما بيتولد."""
+    client = _client(api_key)
+    prompt = SYSTEM_INSTRUCTION + "\n\n"
+    if student:
+        prompt += ("اسم الطالب اللي بيسأل: " + student +
+                   "\nناديه باسمه في أول رد بس، ومتناديهوش بأي لقب.\n\n")
+    if doc_text:
+        prompt += ("دي محتويات الملف اللي الطالب رفعه:\n" + doc_text[:40000] + "\n\n")
+    prompt += _build_input(message, history)
+
+    contents = prompt
+    if image and image.get("data"):
+        try:
+            from google.genai import types
+            contents = [prompt, types.Part.from_bytes(
+                data=image["data"], mime_type=image.get("mime") or "image/jpeg")]
+        except Exception:
+            contents = prompt
+
+    candidates = []
+    for name in (model, "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash"):
+        if name and name not in candidates:
+            candidates.append(name)
+
+    last_error = None
+    quota_hit = False
+
+    for name in candidates:
+        try:
+            stream = client.models.generate_content_stream(
+                model=name,
+                contents=contents,
+                config={"max_output_tokens": MAX_OUTPUT_TOKENS},
+            )
+            got_any = False
+            for chunk in stream:
+                piece = getattr(chunk, "text", None) or ""
+                if piece:
+                    got_any = True
+                    yield piece
+            if got_any:
+                return
+            last_error = RuntimeError("empty reply")
+            continue
+        except Exception as exc:
+            last_error = exc
+            low = str(exc).lower()
+            text_err = str(exc)
+            if "401" in text_err or "unauthenticated" in low or "api key not valid" in low:
+                yield _friendly_error(exc)
+                return
+            if "429" in text_err or "resource_exhausted" in low or "quota" in low:
+                quota_hit = True
+            continue
+
+    raw = str(last_error)[:400] if last_error else ""
+    if quota_hit:
+        yield ("جوجل رافضة الطلبات دلوقتي: يا إما الحصة المجانية خلصت، يا إما في ضغط "
+               "لحظي على المفتاح.\n\n**تفاصيل الخطأ:**\n```\n" + raw + "\n```")
+    else:
+        yield _friendly_error(last_error if last_error else Exception("unknown")) + \
+            "\n\n**تفاصيل الخطأ:**\n```\n" + raw + "\n```"
+
 
 
 # ------------------------------------------------------------------ PDF
@@ -1319,11 +1428,11 @@ def _chat_screen(api_key: str, model: str, student: str) -> None:
         st.markdown(shown)
 
     with st.chat_message("assistant", avatar="🩺"):
-        with st.spinner(_t("thinking")):
-            _doc = chat.get("doc") or {}
-            answer = ask(question, chat["messages"][:-1], api_key, model,
-                         _doc.get("text", ""), _doc.get("image"), student)
-        st.markdown(answer)
+        _doc = chat.get("doc") or {}
+        answer = st.write_stream(
+            ask_stream(question, chat["messages"][:-1], api_key, model,
+                       _doc.get("text", ""), _doc.get("image"), student)
+        )
 
     chat["messages"].append({"role": "assistant", "content": answer})
     st.session_state.asked = st.session_state.get("asked", 0) + 1
